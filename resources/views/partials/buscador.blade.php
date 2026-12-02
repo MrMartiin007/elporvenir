@@ -19,7 +19,7 @@
             placeholder="{{ $placeholder ?? 'Busca productos o marcas: alisado, pestañol, Kativa…' }}"
             aria-label="Buscar productos o marcas" role="combobox" aria-expanded="false"
             aria-autocomplete="list" aria-controls="{{ $uid }}">
-        <button type="submit">Buscar</button>
+        <button type="submit" class="buscador-btn" aria-label="Buscar" title="Buscar"><i class="fas fa-search" aria-hidden="true"></i></button>
     </div>
     <div id="{{ $uid }}" class="buscador-lista" role="listbox" hidden></div>
 </form>

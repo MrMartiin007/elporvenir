@@ -205,7 +205,7 @@
                         b.style.color = '#fff';
                         b.style.border = 'none';
                         b.innerHTML = '<i class="fas fa-check ' + (largo ? 'me-2' : 'me-1') + '"></i>' +
-                            (largo ? ' Agregado al carrito' : ' Agregado');
+                            (largo ? ' Añadido al carrito' : ' Añadido');
                     });
                 }
                 showToast(json.ok, json.message, true);

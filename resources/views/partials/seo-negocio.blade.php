@@ -38,7 +38,8 @@
     },
     "sameAs": [
         "https://www.facebook.com/profile.php?id=100068403559419",
-        "https://www.instagram.com/bcporvenir?igsh=Y2o3cjRreWpvN3B5"
+        "https://www.instagram.com/bcporvenir?igsh=Y2o3cjRreWpvN3B5",
+        "https://www.tiktok.com/@beauty.center.porvenir"
     ]
 }
 </script>

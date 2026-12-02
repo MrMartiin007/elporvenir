@@ -12,7 +12,7 @@
             ? $marcaActual->url(['page' => $page > 1 ? $page : null])
             : route('tienda', array_filter(['page' => $page > 1 ? $page : null]));
         $seoUrl = $seoPageUrl($seoPage);
-        $seoNoIndex = filled($search) || filled($sort) || (filled($marcaId) && !$marcaActual);
+        $seoNoIndex = filled($search) || filled($sort) || request()->boolean('ofertas') || (filled($marcaId) && !$marcaActual);
 
         // Títulos: "El Porvenir" siempre al inicio o al final, junto a la ciudad, que es como la gente lo busca.
         $seoTitle = 'Tienda en línea de cosméticos y belleza | El Porvenir Puerto Barrios';
@@ -90,6 +90,7 @@
         rel="stylesheet">
 
     @vite(['resources/css/shop-home.css', 'resources/css/shop-buscador.css', 'resources/css/shop-tema.css'])
+    @include('partials.temporada')
 </head>
 
 <body>
@@ -116,50 +117,52 @@
             <!-- Product Grid -->
             <div class="col-lg-9 order-1 order-lg-2">
 
-                <!-- Mobile: Sticky Search & Brand Nav -->
-                <div class="d-block d-lg-none mb-4">
-
-                    <!-- Horizontal Brand Pills -->
-                    <!-- Horizontal Brand Pills -->
-                    <div class="horizontal-scroll d-flex gap-2 pb-2 align-items-center ps-1">
-                        <!-- 'Todas' Pill -->
-                        <a href="{{ route('tienda', request()->only('sort')) }}"
-                            class="brand-pill {{ !($marcaId ?? false) ? 'active' : '' }} d-flex align-items-center justify-content-center border shadow-sm"
-                            style="width: 50px; height: 50px; min-width: 50px; padding: 0; border-radius: 50%;">
-                            <span class="small fw-bold">Todas</span>
-                        </a>
-                        @php
-                            // Solo las 40 marcas con más productos (la lista completa está en /marcas);
-                            // la marca activa siempre se muestra.
-                            $marcasPills = $marcas->sortByDesc('productos_count')->take(40);
-                            if ($marcaActual && !$marcasPills->contains('id', $marcaActual->id)) {
-                                $marcasPills->prepend($marcas->firstWhere('id', $marcaActual->id));
-                            }
-                        @endphp
-                        @foreach($marcasPills as $marca)
-                            {{-- Clear search when selecting brand, keep only sort --}}
-                            <a href="{{ $marca->url(request()->only('sort')) }}"
-                                class="brand-pill {{ ($marcaId ?? null) == $marca->id ? 'active' : '' }} p-0 d-flex align-items-center justify-content-center border shadow-sm"
-                                title="{{ $marca->nombre_marca }}"
-                                style="width: 50px; height: 50px; min-width: 50px; border-radius: 50%; overflow: hidden;">
-                                @if(\App\Services\ImageVariants::existe($marca->foto_marca))
-                                    <img src="{{ \App\Services\ImageVariants::url($marca->foto_marca, 200) }}"
-                                        alt="{{ $marca->nombre_marca }}" width="50" height="50" loading="lazy"
-                                        decoding="async" style="width: 100%; height: 100%; object-fit: cover;">
-                                @else
-                                    <span class="small fw-bold text-uppercase">{{ substr($marca->nombre_marca, 0, 2) }}</span>
-                                @endif
-                            </a>
-                        @endforeach
-                        <a href="{{ route('tienda.marcas') }}"
-                            class="brand-pill d-flex align-items-center justify-content-center border shadow-sm text-center"
-                            title="Ver todas las marcas"
-                            style="width: 50px; height: 50px; min-width: 50px; padding: 0; border-radius: 50%;">
-                            <span class="small fw-bold" style="font-size: .62rem; line-height: 1.1;">Ver<br>todas</span>
-                        </a>
+                <!-- Marcas: carrusel que se mueve solo (PC y celular) -->
+                <div class="d-block mb-4">
+                    @php
+                        // Solo las 40 marcas con más productos (la lista completa está en /marcas);
+                        // la marca activa siempre se muestra.
+                        $marcasPills = $marcas->sortByDesc('productos_count')->take(40);
+                        if ($marcaActual && !$marcasPills->contains('id', $marcaActual->id)) {
+                            $marcasPills->prepend($marcas->firstWhere('id', $marcaActual->id));
+                        }
+                    @endphp
+                    <div class="marcas-pills" aria-label="Marcas">
+                        <div class="marcas-pills-pista">
+                            @foreach([1, 2] as $copia)
+                                <div class="marcas-pills-grupo" @if($copia > 1) aria-hidden="true" @endif>
+                                    {{-- 'Todas' --}}
+                                    <a href="{{ route('tienda', request()->only('sort')) }}" @if($copia > 1) tabindex="-1" @endif
+                                        class="brand-pill {{ !($marcaId ?? false) ? 'active' : '' }} d-flex align-items-center justify-content-center border shadow-sm"
+                                        style="width: 50px; height: 50px; min-width: 50px; padding: 0; border-radius: 50%;">
+                                        <span class="small fw-bold">Todas</span>
+                                    </a>
+                                    @foreach($marcasPills as $marca)
+                                        {{-- Al elegir una marca se limpia la búsqueda y solo se conserva el orden --}}
+                                        <a href="{{ $marca->url(request()->only('sort')) }}" @if($copia > 1) tabindex="-1" @endif
+                                            class="brand-pill {{ ($marcaId ?? null) == $marca->id ? 'active' : '' }} p-0 d-flex align-items-center justify-content-center border shadow-sm"
+                                            title="{{ $marca->nombre_marca }}"
+                                            style="width: 50px; height: 50px; min-width: 50px; border-radius: 50%; overflow: hidden;">
+                                            @if(\App\Services\ImageVariants::existe($marca->foto_marca))
+                                                <img src="{{ \App\Services\ImageVariants::url($marca->foto_marca, 200) }}"
+                                                    alt="{{ $copia > 1 ? '' : $marca->nombre_marca }}" width="50" height="50" loading="lazy"
+                                                    decoding="async" style="width: 100%; height: 100%; object-fit: cover;">
+                                            @else
+                                                <span class="small fw-bold text-uppercase">{{ substr($marca->nombre_marca, 0, 2) }}</span>
+                                            @endif
+                                        </a>
+                                    @endforeach
+                                    <a href="{{ route('tienda.marcas') }}" @if($copia > 1) tabindex="-1" @endif
+                                        class="brand-pill d-flex align-items-center justify-content-center border shadow-sm text-center"
+                                        title="Ver todas las marcas"
+                                        style="width: 50px; height: 50px; min-width: 50px; padding: 0; border-radius: 50%;">
+                                        <span class="small fw-bold" style="font-size: .62rem; line-height: 1.1;">Ver<br>todas</span>
+                                    </a>
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
                 </div>
-
 
                 {{-- Encabezado de la página (el <h1> que Google usa para entender el tema) --}}
                 <header class="mb-3">
@@ -314,9 +317,9 @@
                                                     <button type="submit" class="btn w-100 {{ $enCarrito ? '' : 'btn-theme' }}"
                                                         style="font-size: 0.9rem; padding: 0.6rem 1rem; {{ $enCarrito ? 'background-color: var(--bs-primary); color: white; border: none; border-radius: 50px;' : '' }}">
                                                         @if($enCarrito)
-                                                            <i class="fas fa-check me-1"></i> Agregado
+                                                            <i class="fas fa-check me-1"></i> Añadido al carrito
                                                         @else
-                                                            <i class="fas fa-cart-plus me-1"></i> Agregar
+                                                            <i class="fas fa-cart-plus me-1"></i> Añadir al carrito
                                                         @endif
                                                     </button>
                                                 </form>
@@ -330,7 +333,7 @@
 
                     <!-- Pagination -->
                     <div class="d-flex justify-content-center mt-5">
-                        {{ $productos->appends(['search' => $search, 'marca' => $marcaActual ? null : $marcaId, 'sort' => $sort ?? null])->links('vendor.pagination.shop-pagination') }}
+                        {{ $productos->appends(['search' => $search, 'marca' => $marcaActual ? null : $marcaId, 'sort' => $sort ?? null, 'ofertas' => request()->boolean('ofertas') ? 1 : null])->links('vendor.pagination.shop-pagination') }}
                     </div>
                 @else
                     <div class="alert alert-info text-center py-5">
@@ -364,12 +367,7 @@
                 </div>
                 <div class="col-md-4 mb-4 text-md-end">
                     <h5>Síguenos</h5>
-                    <div class="social-links">
-                        <a href="https://www.facebook.com/profile.php?id=100068403559419" target="_blank"><i
-                                class="fab fa-facebook-f"></i></a>
-                        <a href="https://www.instagram.com/bcporvenir?igsh=Y2o3cjRreWpvN3B5" target="_blank"><i
-                                class="fab fa-instagram"></i></a>
-                    </div>
+                    @include('partials.redes-sociales')
                     <p class="mt-3 small">&copy; {{ date('Y') }} Todos los derechos reservados.</p>
                 </div>
             </div>

@@ -24,6 +24,7 @@
     @vite(['resources/css/shop-layout.css'])
     @stack('head')
     @vite(['resources/css/shop-buscador.css', 'resources/css/shop-tema.css'])
+    @include('partials.temporada')
 </head>
 
 <body>
@@ -33,6 +34,7 @@
     @include('partials.cabecera')
 
     {{-- Flash Messages --}}
+    @if(session('success') || session('error'))
     <div class="container mt-3">
         @if(session('success'))
             <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -47,6 +49,7 @@
             </div>
         @endif
     </div>
+    @endif
 
     @yield('content')
 
@@ -67,6 +70,7 @@
                 </div>
                 <div class="col-md-4 mb-4 text-md-end">
                     <h5>Síguenos</h5>
+                    @include('partials.redes-sociales')
                     <p class="mt-3 small">&copy; {{ date('Y') }} Todos los derechos reservados.</p>
                 </div>
             </div>

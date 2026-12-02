@@ -133,6 +133,16 @@
             </a>
         </li>
         <li>
+            <a href="{{ route('apariencia.index') }}"
+                class="nav-link {{ request()->routeIs('apariencia.*') ? 'active' : '' }}" title="Apariencia de la tienda"
+                style="color: #5c3d42;">
+                <div class="icon-wrapper d-flex justify-content-center" style="min-width: 30px;">
+                    <i class="fas fa-palette fa-lg"></i>
+                </div>
+                <span class="ms-2 sidebar-text">Apariencia</span>
+            </a>
+        </li>
+        <li>
             <a href="{{ route('empresas.index') }}"
                 class="nav-link {{ request()->routeIs('empresas.*') ? 'active' : '' }}" title="Empresas"
                 style="color: #5c3d42;">

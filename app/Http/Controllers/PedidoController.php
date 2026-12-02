@@ -53,7 +53,7 @@ class PedidoController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $request->validate([
-            'estado' => 'required|in:pendiente,confirmado,enviado,entregado,cancelado'
+            'estado' => 'required|in:pendiente,confirmado,en_proceso,enviado,entregado,cancelado'
         ]);
 
         $pedido = Pedido::with('detalles')->findOrFail($id);
@@ -85,7 +85,7 @@ class PedidoController extends Controller
 
             // 2. Si pasamos a CANCELADO (desde confirmado, enviado o entregado) -> Devolver Stock
             // Nota: Si estaba pendiente, nunca se descontó, así que no se devuelve.
-            if ($nuevoEstado === 'cancelado' && in_array($estadoAnterior, ['confirmado', 'enviado'])) {
+            if ($nuevoEstado === 'cancelado' && in_array($estadoAnterior, ['confirmado', 'en_proceso', 'enviado'])) {
                 foreach ($pedido->detalles as $detalle) {
                     $producto = Producto::find($detalle->productos_id);
                     if ($producto) {

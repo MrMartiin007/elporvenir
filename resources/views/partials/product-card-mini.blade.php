@@ -19,7 +19,7 @@
                 <input type="hidden" name="producto_id" value="{{ $p->id }}">
                 <input type="hidden" name="cantidad" value="1">
                 <button type="submit" class="btn btn-theme w-100">
-                    <i class="fas fa-cart-plus me-1"></i> Agregar
+                    <i class="fas fa-cart-plus me-1"></i> Añadir al carrito
                 </button>
             </form>
         </div>

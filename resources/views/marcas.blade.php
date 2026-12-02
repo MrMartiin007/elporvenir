@@ -31,8 +31,9 @@
             <span class="text-muted mx-1">/</span>
             <span>Marcas</span>
         </nav>
-        <h1 class="h3 mb-1">Marcas en El Porvenir, Puerto Barrios</h1>
-        <p class="text-muted mb-3">
+        {{-- Titular y descripción solo para buscadores y lectores de pantalla (no se ven en pantalla) --}}
+        <h1 class="visually-hidden">Marcas en El Porvenir, Puerto Barrios</h1>
+        <p class="visually-hidden">
             {{ $marcas->count() }} marcas de cosméticos, cuidado del cabello y belleza, con envíos a toda Guatemala.
         </p>
 

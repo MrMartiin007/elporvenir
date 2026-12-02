@@ -30,6 +30,8 @@ class ConfiguracionController extends Controller
                 'activo' => true,
             ]);
 
+            \Illuminate\Support\Facades\Cache::forget('tarifa.envio.aviso');
+
             return back()->with('success', 'Tarifa de envío actualizada correctamente.');
 
         } catch (\Exception $e) {

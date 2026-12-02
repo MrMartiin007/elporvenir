@@ -52,11 +52,32 @@ a:hover {
 .aviso-superior {
     background: var(--lx-espresso);
     color: var(--lx-champagne);
-    font-size: 0.74rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-size: 0.92rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    text-transform: none;
     text-align: center;
-    padding: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+}
+
+@media (max-width: 767px) {
+    .aviso-superior {
+        font-size: 0.8rem;
+        padding: 0.6rem 0.75rem;
+    }
+}
+
+.aviso-superior .aviso-icono {
+    display: inline-block;
+    margin-right: 0.85rem;
+    font-size: 1.45em;
+    line-height: 1;
+    vertical-align: -0.12em;
+}
+
+/* Logo de WhatsApp en su verde de marca */
+.aviso-superior .aviso-icono--wa {
+    color: #25d366;
 }
 
 .aviso-superior span + span::before {
@@ -65,8 +86,29 @@ a:hover {
     color: var(--lx-gold);
 }
 
+/* Celular: los avisos se turnan cada 3 segundos con desvanecimiento (en PC se ven todos juntos).
+   Sin JavaScript queda solo el primero. */
 @media (max-width: 767px) {
-    .aviso-superior span:not(:first-child) {
+    .aviso-superior:not(.rotando) > span:not(:first-child) {
+        display: none;
+    }
+
+    .aviso-superior.rotando {
+        display: grid;
+    }
+
+    .aviso-superior.rotando > span {
+        grid-area: 1 / 1;
+        opacity: 0;
+        transition: opacity 0.9s ease-in-out;
+        pointer-events: none;
+    }
+
+    .aviso-superior.rotando > span.activo {
+        opacity: 1;
+    }
+
+    .aviso-superior.rotando > span + span::before {
         display: none;
     }
 }
@@ -428,10 +470,22 @@ a:hover {
     color: var(--lx-rose);
 }
 
+/* En las tarjetas, nombre y marca van en letra normal (sin negrita) para que el precio sea lo que resalta */
+.mini-title,
+.card-body .product-title,
+.card-title-product,
+.mini-brand,
+.category-badge,
+.card-category {
+    font-weight: 400;
+}
+
+/* Precio: negro y en negrita */
 .product-price,
 .mini-price,
-.card-price {
-    color: var(--lx-rose-deep);
+.card-price,
+.mobile-action-bar .mobile-price {
+    color: #111;
     font-family: 'Playfair Display', serif;
     font-weight: 700;
 }
@@ -558,6 +612,24 @@ a:hover {
 .section-head a {
     color: var(--lx-rose);
     letter-spacing: 0.04em;
+}
+
+/* Botón "Ir a la tienda" del título de sección: dorado y letra blanca (el rojo de los enlaces del título no le aplica) */
+.section-head a.btn-theme {
+    background-color: var(--lx-gold);
+    border-color: var(--lx-gold);
+    color: #fff;
+    letter-spacing: 0.04em;
+}
+
+.section-head a.btn-theme:hover,
+.section-head a.btn-theme:focus {
+    background-color: var(--lx-gold);
+    border-color: var(--lx-gold);
+    color: #fff;
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(176, 141, 87, 0.28);
 }
 
 .brand-chip .logo {
@@ -927,3 +999,203 @@ footer a:hover {
     gap: 0.5rem !important;
 }
 
+/* ---------- Tienda: bolitas de marcas en carrusel automático (PC y celular) ---------- */
+.marcas-pills {
+    overflow: hidden;
+    padding: 0.25rem 0 0.5rem;
+}
+
+.marcas-pills-pista {
+    display: flex;
+    width: max-content;
+    animation: marcas-pills-mover 70s linear infinite;
+}
+
+.marcas-pills-grupo {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 0.6rem;
+    padding-right: 0.6rem;
+}
+
+@media (hover: hover) {
+    .marcas-pills:hover .marcas-pills-pista {
+        animation-play-state: paused;
+    }
+}
+
+@keyframes marcas-pills-mover {
+    to { transform: translateX(-50%); }
+}
+
+/* ---------- Botón "Añadir al carrito": rosa de la marca (antes marrón oscuro) ---------- */
+form[action*="/cart/agregar"] .btn-theme:not(.added),
+.desktop-actions .btn-add-cart:not(.added),
+.mobile-action-bar .btn-add-cart-mobile:not(.added) {
+    background-color: #6d3246 !important;
+    background-color: color-mix(in srgb, var(--bs-primary-dark) 78%, #000) !important;
+    border-color: #6d3246 !important;
+    border-color: color-mix(in srgb, var(--bs-primary-dark) 78%, #000) !important;
+    color: #fff !important;
+}
+
+form[action*="/cart/agregar"] .btn-theme:not(.added):hover,
+form[action*="/cart/agregar"] .btn-theme:not(.added):focus,
+.desktop-actions .btn-add-cart:not(.added):hover {
+    background-color: var(--lx-gold) !important;
+    border-color: var(--lx-gold) !important;
+}
+
+/* Celular: botón más pequeño */
+@media (max-width: 767px) {
+    form[action*="/cart/agregar"] .btn-theme {
+        font-size: 0.74rem !important;
+        padding: 0.4rem 0.5rem !important;
+        letter-spacing: 0 !important;
+        white-space: nowrap;
+    }
+
+    form[action*="/cart/agregar"] .btn-theme i {
+        font-size: 0.8em;
+        margin-right: 0.25rem !important;
+    }
+
+    .mobile-action-bar .btn-add-cart-mobile {
+        font-size: 0.74rem !important;
+        padding: 0.5rem 0.7rem !important;
+        letter-spacing: 0;
+        white-space: nowrap;
+    }
+}
+
+/* ---------- Buscador: solo el icono de la lupa (sin la palabra "Buscar") ---------- */
+.buscador-box .buscador-btn {
+    background: var(--lx-gold);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+}
+
+.buscador-box .buscador-btn:hover {
+    background: var(--lx-gold);
+    filter: brightness(1.08);
+}
+
+.buscador-box .buscador-btn i {
+    color: #fff;
+    font-size: 1rem;
+}
+
+.buscador--compacto .buscador-box .buscador-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+}
+
+.buscador--compacto .buscador-box .buscador-btn i {
+    font-size: 0.85rem;
+}
+
+@media (max-width: 575px) {
+    .buscador-box .buscador-btn {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+    }
+}
+
+/* ---------- Tarjetas de producto: todo alineado igual en portada, tienda y relacionados ----------
+   Marca en 1 línea, nombre en 2 líneas de alto fijo, precio centrado y botón siempre abajo.
+   Así el precio queda a la misma altura en todas las tarjetas, en PC y en celular. */
+.card-mini .card-body,
+.card-product .card-body {
+    text-align: left;
+}
+
+.mini-brand,
+.category-badge,
+.card-category {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mini-title,
+.card-body .product-title,
+.card-title-product {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.3;
+    min-height: 2.6em;
+}
+
+.mini-title a {
+    display: inline;
+    -webkit-line-clamp: unset;
+}
+
+.mini-price {
+    display: block;
+    text-align: left;
+    margin-top: 0.15rem;
+}
+
+/* El precio de la tienda: misma separación que en la portada */
+.card-body .product-title + .d-flex {
+    margin-top: 0.9rem !important;
+}
+
+/* El botón siempre queda pegado abajo de la tarjeta */
+.card-mini .card-body form,
+.card-product .card-body form {
+    margin-top: auto;
+}
+
+/* Precio alineado a la izquierda de la tarjeta (portada y tienda) */
+.card-body .product-title + .d-flex {
+    justify-content: flex-start !important;
+}
+
+.card-product .product-price,
+.card-product .card-price,
+.card-mini .mini-price {
+    text-align: left;
+}
+
+/* Todo el texto de las tarjetas a la izquierda: marca, nombre y precio */
+.card-body .category-badge,
+.card-body .card-category,
+.card-body .mini-brand,
+.card-body .mini-title,
+.card-body .product-title,
+.card-body .card-title-product {
+    text-align: left;
+}
+
+/* Tienda (PC y celular): más espacio entre el precio y el botón */
+.card-product .card-body form[action*="/cart/agregar"] {
+    margin-top: auto;
+    padding-top: 1rem;
+}
+
+/* Tienda: botón "Añadir al carrito" a todo el ancho de la tarjeta y delgado */
+.card-product form[action*="/cart/agregar"] .btn {
+    font-size: 0.8rem !important;
+    padding: 0.32rem 0.9rem !important;
+    width: 100% !important;
+    line-height: 1.4;
+}
+
+/* Tienda: el botón queda casi al final de la tarjeta, con un pequeño espacio debajo */
+.card-product .card-body {
+    padding-bottom: 0.6rem !important;
+}
