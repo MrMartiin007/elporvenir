@@ -123,6 +123,11 @@ Route::middleware(['auth', 'role:superadmin'])->group(function () {
         Route::resource('banners', App\Http\Controllers\BannerController::class)->except(['show']);
         Route::patch('banners/{banner}/toggle', [App\Http\Controllers\BannerController::class, 'toggle'])->name('banners.toggle');
 
+        // Apariencia: ambientación de temporada (Navidad, Otoño...)
+        Route::get('apariencia', [App\Http\Controllers\AparienciaController::class, 'index'])->name('apariencia.index');
+        Route::post('apariencia/apagar', [App\Http\Controllers\AparienciaController::class, 'apagar'])->name('apariencia.apagar');
+        Route::put('apariencia/{clave}', [App\Http\Controllers\AparienciaController::class, 'update'])->name('apariencia.update');
+
         Route::resource('empresas', App\Http\Controllers\EmpresaController::class);
         Route::resource('facturas', App\Http\Controllers\FacturaController::class);
 

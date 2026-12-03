@@ -76,6 +76,7 @@
     <script type="application/ld+json">{!! json_encode($ldMigasProducto, $ldFlags) !!}</script>
 
     @vite(['resources/css/shop-product.css', 'resources/css/shop-buscador.css', 'resources/css/shop-tema.css'])
+    @include('partials.temporada')
 </head>
 
 <body>
@@ -185,9 +186,9 @@
                                 <input type="hidden" name="cantidad" value="1">
                                 <button type="submit" class="btn btn-add-cart w-100 {{ $enCarrito ? 'added' : '' }}">
                                     @if($enCarrito)
-                                        <i class="fas fa-check me-2"></i> Agregado al carrito
+                                        <i class="fas fa-check me-2"></i> Añadido al carrito
                                     @else
-                                        <i class="fas fa-cart-plus me-2"></i> Agregar al carrito
+                                        <i class="fas fa-cart-plus me-2"></i> Añadir al carrito
                                     @endif
                                 </button>
                             </form>
@@ -274,12 +275,7 @@
                 </div>
                 <div class="col-md-4 mb-4 text-md-end">
                     <h5>Síguenos</h5>
-                    <div class="social-links">
-                        <a href="https://www.facebook.com/profile.php?id=100068403559419" target="_blank"><i
-                                class="fab fa-facebook-f"></i></a>
-                        <a href="https://www.instagram.com/bcporvenir?igsh=Y2o3cjRreWpvN3B5" target="_blank"><i
-                                class="fab fa-instagram"></i></a>
-                    </div>
+                    @include('partials.redes-sociales')
                     <p class="mt-3 small">&copy; {{ date('Y') }} Todos los derechos reservados.</p>
                 </div>
             </div>
@@ -303,9 +299,9 @@
                     <input type="hidden" name="cantidad" value="1">
                     <button type="submit" class="btn-add-cart-mobile w-100 {{ $enCarrito ? 'added' : '' }}">
                         @if($enCarrito)
-                            <i class="fas fa-check me-1"></i> Agregado
+                            <i class="fas fa-check me-1"></i> Añadido al carrito
                         @else
-                            <i class="fas fa-cart-plus me-1"></i> Agregar
+                            <i class="fas fa-cart-plus me-1"></i> Añadir al carrito
                         @endif
                     </button>
                 </form>

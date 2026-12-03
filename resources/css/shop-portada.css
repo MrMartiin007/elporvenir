@@ -42,10 +42,83 @@
     aspect-ratio: 4 / 5;
 }
 
+/* Banner a todo lo ancho y casi todo el alto de la pantalla (bajo el encabezado) */
+.hero-full {
+    width: 100%;
+    margin: 0;
+}
+
+.hero-full .hero {
+    border-radius: 0;
+}
+
 @media (min-width: 768px) {
     .hero .carousel-item,
     .hero--movil .carousel-item {
-        aspect-ratio: 3 / 1;
+        aspect-ratio: auto;
+        height: clamp(380px, calc(100svh - 190px), 56vw);
+    }
+}
+
+/* ---------- Cinta de frases en movimiento ---------- */
+.cinta-frases {
+    overflow: hidden;
+    background: var(--bs-primary, #1c3d30);
+    color: #fff;
+    padding: 0.95rem 0;
+}
+
+.cinta-pista {
+    display: flex;
+    width: max-content;
+    animation: cinta-mover 45s linear infinite;
+}
+
+/* Solo con mouse; en pantallas táctiles el :hover queda pegado tras tocar */
+@media (hover: hover) {
+    .cinta-frases:hover .cinta-pista {
+        animation-play-state: paused;
+    }
+}
+
+.cinta-grupo {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.cinta-grupo span {
+    font-size: 1.05rem;
+    font-weight: 500;
+}
+
+.cinta-sep {
+    font-style: normal;
+    margin: 0 1.6rem;
+    font-size: 0.8rem;
+    color: var(--lx-champagne, #ecdcc0);
+}
+
+@keyframes cinta-mover {
+    to { transform: translateX(-50%); }
+}
+
+@media (max-width: 767px) {
+    .cinta-frases { padding: 0.75rem 0; }
+    .cinta-grupo span { font-size: 0.92rem; }
+    .cinta-pista { animation-duration: 35s; }
+}
+
+/* Cambio de banner: una imagen se desvanece y aparece la siguiente (en vez de deslizarse) */
+.hero.carousel-fade .carousel-item {
+    transition: opacity 1s ease-in-out;
+}
+
+/* Bootstrap quita la transición cuando el equipo pide "reducir movimiento" (común en celulares): se mantiene igual que en PC */
+@media (prefers-reduced-motion: reduce) {
+    .hero.carousel-fade .carousel-item {
+        transition: opacity 1s ease-in-out;
     }
 }
 
@@ -295,6 +368,47 @@
     border-color: var(--bs-primary);
 }
 
+/* ---------- Carrusel de marcas a todo el ancho ---------- */
+.marcas-carrusel {
+    overflow: hidden;
+    padding: 0.4rem 0 0.8rem;
+}
+
+.marcas-pista {
+    display: flex;
+    width: max-content;
+    animation: marcas-mover 60s linear infinite;
+}
+
+@media (hover: hover) {
+    .marcas-carrusel:hover .marcas-pista {
+        animation-play-state: paused;
+    }
+}
+
+.marcas-grupo {
+    display: flex;
+    flex-shrink: 0;
+    gap: 1.6rem;
+    padding-right: 1.6rem;
+}
+
+.marcas-carrusel .brand-chip {
+    width: 96px;
+}
+
+.marcas-carrusel .brand-chip .logo {
+    width: 84px;
+    height: 84px;
+}
+
+@keyframes marcas-mover {
+    to { transform: translateX(-50%); }
+}
+
+@media (max-width: 767px) {
+    .marcas-grupo { gap: 1.1rem; padding-right: 1.1rem; }
+}
 /* ---------- Tarjetas de producto ---------- */
 /* ---------- Filas de productos que se desplazan ---------- */
 .fila-productos {
@@ -458,8 +572,20 @@
 }
 
 .card-mini .btn-theme {
-    padding: 0.45rem 1rem;
+    padding: 0.45rem 0.6rem;
     font-size: 0.88rem;
+    white-space: nowrap;
+}
+
+/* Tarjetas angostas del celular: el texto largo del botón debe caber en una sola línea */
+@media (max-width: 575px) {
+    .card-mini .btn-theme {
+        font-size: 0.78rem;
+        letter-spacing: 0;
+    }
+    .card-mini .btn-theme i {
+        margin-right: 0.25rem !important;
+    }
 }
 
 /* ---------- Video ---------- */

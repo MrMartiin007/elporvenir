@@ -192,6 +192,7 @@
         }
     </style>
     @vite(['resources/css/shop-buscador.css', 'resources/css/shop-tema.css'])
+    @include('partials.temporada')
 </head>
 
 <body>
@@ -327,12 +328,7 @@
                 </div>
                 <div class="col-md-4 mb-4 text-md-end">
                     <h5>Síguenos</h5>
-                    <div class="social-links">
-                        <a href="https://www.facebook.com/profile.php?id=100068403559419" target="_blank"><i
-                                class="fab fa-facebook-f"></i></a>
-                        <a href="https://www.instagram.com/bcporvenir?igsh=Y2o3cjRreWpvN3B5" target="_blank"><i
-                                class="fab fa-instagram"></i></a>
-                    </div>
+                    @include('partials.redes-sociales')
                     <p class="mt-3 small">&copy; {{ date('Y') }} Todos los derechos reservados.</p>
                 </div>
             </div>

@@ -233,16 +233,6 @@
                                             <i class="fas fa-check mr-2"></i> Confirmar Pedido
                                         </button>
                                     </form>
-
-                                    <form id="cancel-form-pending" action="{{ route('pedidos.updateStatus', $pedido->id) }}"
-                                        method="POST" class="mt-2">
-                                        @csrf @method('PATCH')
-                                        <input type="hidden" name="estado" value="cancelado">
-                                        <button type="button" onclick="confirmCancel('cancel-form-pending')"
-                                            class="w-full inline-flex justify-center items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-700 active:bg-red-900 focus:outline-none focus:border-red-900 focus:ring ring-red-300 disabled:opacity-25 transition ease-in-out duration-150">
-                                            <i class="fas fa-times mr-2"></i> Cancelar
-                                        </button>
-                                    </form>
                                 @endif
 
                                 @if($pedido->estado == 'confirmado')
@@ -251,17 +241,6 @@
                                         class="w-full inline-flex justify-center items-center px-4 py-2 bg-purple-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-purple-700 active:bg-purple-900 focus:outline-none focus:border-purple-900 focus:ring ring-purple-300 disabled:opacity-25 transition ease-in-out duration-150">
                                         <i class="fas fa-shipping-fast mr-2"></i> Marcar Enviado
                                     </button>
-
-                                    <form id="cancel-form-confirmed"
-                                        action="{{ route('pedidos.updateStatus', $pedido->id) }}" method="POST"
-                                        class="mt-2">
-                                        @csrf @method('PATCH')
-                                        <input type="hidden" name="estado" value="cancelado">
-                                        <button type="button" onclick="confirmCancel('cancel-form-confirmed')"
-                                            class="w-full inline-flex justify-center items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-700 active:bg-red-900 focus:outline-none focus:border-red-900 focus:ring ring-red-300 disabled:opacity-25 transition ease-in-out duration-150">
-                                            <i class="fas fa-undo mr-2"></i> Cancelar
-                                        </button>
-                                    </form>
                                 @endif
 
                                 @if($pedido->estado == 'enviado')
@@ -277,10 +256,33 @@
                                     </form>
                                 @endif
 
+                                {{-- Cancelar: disponible en todos los estados (el pedido cancelado no cuenta en ventas ni reportes y devuelve el stock) --}}
+                                @if($pedido->estado !== 'cancelado')
+                                    <form id="cancel-form" action="{{ route('pedidos.updateStatus', $pedido->id) }}"
+                                        method="POST" class="mt-2">
+                                        @csrf @method('PATCH')
+                                        <input type="hidden" name="estado" value="cancelado">
+                                        <button type="button" onclick="confirmCancel('cancel-form')"
+                                            class="w-full inline-flex justify-center items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-700 active:bg-red-900 focus:outline-none focus:border-red-900 focus:ring ring-red-300 disabled:opacity-25 transition ease-in-out duration-150">
+                                            <i class="fas fa-times mr-2"></i> Cancelar Pedido
+                                        </button>
+                                    </form>
+                                @endif
                                 @if($pedido->estado == 'cancelado')
                                     <div class="text-center text-gray-500 py-2 bg-gray-50 rounded">
                                         Pedido Cancelado
                                     </div>
+                                    {{-- Reactivar: vuelve a Pendiente (sin tocar stock); desde ahí se confirma de nuevo --}}
+                                    <form id="reactivate-form" action="{{ route('pedidos.updateStatus', $pedido->id) }}"
+                                        method="POST">
+                                        @csrf @method('PATCH')
+                                        <input type="hidden" name="estado" value="pendiente">
+                                        <button type="button"
+                                            onclick="confirmAction('reactivate-form', '¿Reactivar Pedido?', 'El pedido volverá a Pendiente y podrás confirmarlo de nuevo.', 'question', 'Sí, reactivar')"
+                                            class="w-full inline-flex justify-center items-center px-4 py-2 bg-green-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-700 active:bg-green-900 focus:outline-none focus:border-green-900 focus:ring ring-green-300 transition ease-in-out duration-150">
+                                            <i class="fas fa-undo mr-2"></i> Reactivar Pedido
+                                        </button>
+                                    </form>
                                 @endif
 
                                 {{-- Datos de Envío Integrados --}}

@@ -195,6 +195,11 @@ class ShopController extends Controller
             $query->where('marcas_id', $marcaId);
         }
 
+        // "Ver todas las ofertas" de la portada: solo productos con oferta
+        if ($request->boolean('ofertas')) {
+            $query->whereRaw('CAST(productos.oferta AS UNSIGNED) > 0');
+        }
+
         // Sorting
         $sort = $request->input('sort');
 
