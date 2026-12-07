@@ -1199,3 +1199,44 @@ form[action*="/cart/agregar"] .btn-theme:not(.added):focus,
 .card-product .card-body {
     padding-bottom: 0.6rem !important;
 }
+
+/* ---------- Tienda: botones "No disponible" y "Añadir al carrito" iguales y sin desbordar ---------- */
+.card-product .card-body > .mt-auto {
+    padding-top: 1rem;
+}
+
+.card-product .card-body .btn[disabled] {
+    width: 100% !important;
+    font-size: 0.8rem !important;
+    padding: 0.32rem 0.9rem !important;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+/* Avisos de stock: abajo a la izquierda de la foto, para que no se encimen con "OFERTA" */
+.card-img-wrapper .badge.top-0.end-0 {
+    top: auto !important;
+    right: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    font-size: 0.7rem !important;
+}
+
+/* Celular: el texto de los botones se adapta al ancho de la tarjeta y siempre cabe en una línea */
+@media (max-width: 575px) {
+    .card-product form[action*="/cart/agregar"] .btn,
+    .card-product .card-body .btn[disabled] {
+        font-size: clamp(0.62rem, 3.3vw, 0.78rem) !important;
+        padding: 0.35rem 0.3rem !important;
+        letter-spacing: 0 !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .card-product form[action*="/cart/agregar"] .btn i,
+    .card-product .card-body .btn[disabled] i {
+        font-size: 0.85em;
+        margin-right: 0.25rem !important;
+    }
+}
