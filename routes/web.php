@@ -95,8 +95,12 @@ Route::middleware(['auth', 'role:superadmin|venta'])->group(function () {
         Route::patch('/ubicaciones/toggle/{tipo}/{id}', [App\Http\Controllers\UbicacionController::class, 'toggleActivo'])->name('ubicaciones.toggle');
 
         // Pedidos Online (Order Management)
+        // Registrar pedidos que llegan por redes sociales (va antes del resource para que "crear" no se tome como un id)
+        Route::get('pedidos/crear', [App\Http\Controllers\PedidoController::class, 'create'])->name('pedidos.create');
+        Route::post('pedidos', [App\Http\Controllers\PedidoController::class, 'store'])->name('pedidos.store');
         Route::resource('pedidos', App\Http\Controllers\PedidoController::class)->only(['index', 'show']);
         Route::patch('pedidos/{id}/status', [App\Http\Controllers\PedidoController::class, 'updateStatus'])->name('pedidos.updateStatus');
+        Route::post('pedidos/{pedido}/pago', [App\Http\Controllers\PedidoController::class, 'actualizarPago'])->name('pedidos.pago');
         Route::get('pedidos/productos/buscar', [App\Http\Controllers\PedidoController::class, 'searchProducts'])->name('pedidos.productos.buscar');
         Route::post('pedidos/{pedido}/detalles', [App\Http\Controllers\PedidoController::class, 'addDetail'])->name('pedidos.detalles.store');
         Route::post('pedidos/{pedido}/enviar', [App\Http\Controllers\PedidoController::class, 'markAsShipped'])->name('pedidos.enviar');

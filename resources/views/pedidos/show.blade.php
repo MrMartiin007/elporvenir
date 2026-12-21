@@ -3,6 +3,9 @@
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                 Pedido #{{ $pedido->numero_pedido }}
+                <span class="inline-flex items-center gap-1 ml-2 px-2 py-1 rounded-full text-xs font-semibold text-white align-middle" style="background: {{ $pedido->canal_info['color'] }};" title="Canal por el que llegó el pedido">
+                    <i class="{{ $pedido->canal_info['icono'] }}"></i> {{ $pedido->canal_info['nombre'] }}
+                </span>
             </h2>
         </div>
     </x-slot>
@@ -192,7 +195,7 @@
                         <div class="p-6 bg-white border-b border-gray-200">
 
                             {{-- Botón Volver --}}
-                            <a href="{{ route('pedidos.index') }}"
+                            <a href="{{ route('pedidos.index', ['canal' => $pedido->canal ?? 'web']) }}"
                                 class="w-full inline-flex items-center justify-center px-4 py-2 bg-gray-800 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700 active:bg-gray-900 focus:outline-none focus:border-gray-900 focus:ring ring-gray-300 disabled:opacity-25 transition ease-in-out duration-150 mb-4">
                                 &larr; Volver al Listado
                             </a>
@@ -215,6 +218,50 @@
                                     class="px-4 py-1 inline-flex text-lg leading-5 font-bold rounded-full {{ $clase }}">
                                     {{ ucfirst($pedido->estado) }}
                                 </span>
+                            </div>
+
+                            {{-- Forma de pago: contra entrega o pagado --}}
+                            <div class="mb-4 text-center">
+                                <div class="text-xs uppercase tracking-wide text-gray-500 font-semibold mb-1">Pago</div>
+                                @include('pedidos.partials.pago-badge', ['pedido' => $pedido, 'bloque' => true])
+                                @if ($pedido->reembolsado_en)
+                                    <div class="text-xs text-purple-700 mt-1">
+                                        Se canceló el {{ $pedido->reembolsado_en->format('d/m/Y H:i') }}.
+                                        Dinero a devolver: Q. {{ number_format($pedido->total, 2) }}
+                                    </div>
+                                @elseif ($pedido->pagado_en)
+                                    <div class="text-xs text-gray-500 mt-1">
+                                        Cobrado el {{ $pedido->pagado_en->format('d/m/Y H:i') }}
+                                    </div>
+                                @elseif ($pedido->estado !== 'cancelado')
+                                    <div class="text-xs text-gray-500 mt-1">
+                                        {{ $pedido->estado === 'pendiente' ? 'Confirma el pedido para poder marcarlo como pagado.' : 'Si no se marca antes, se cobra al entregar.' }}
+                                    </div>
+                                @endif
+
+                                @if ($pedido->estado !== 'cancelado')
+                                    @if (!$pedido->pagado_en && $pedido->estado === 'confirmado')
+                                        <form id="pay-form" action="{{ route('pedidos.pago', $pedido->id) }}" method="POST" class="mt-2">
+                                            @csrf
+                                            <input type="hidden" name="accion" value="pagar">
+                                            <button type="button"
+                                                onclick="confirmAction('pay-form', '¿Marcar como pagado?', '{{ $pedido->estado === 'entregado' ? 'Se registra el cobro contra entrega de este pedido' : 'El cliente ya pagó este pedido' }} (Q. {{ number_format($pedido->total, 2) }}) y contará en los reportes.', 'question', 'Sí, marcar como pagado')"
+                                                class="w-full inline-flex items-center justify-center px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold uppercase tracking-wide transition">
+                                                <i class="fas fa-hand-holding-dollar mr-2"></i> Marcar como pagado
+                                            </button>
+                                        </form>
+                                    @elseif ($pedido->pagado_por !== null && $pedido->estado !== 'entregado')
+                                        <form id="unpay-form" action="{{ route('pedidos.pago', $pedido->id) }}" method="POST" class="mt-2">
+                                            @csrf
+                                            <input type="hidden" name="accion" value="deshacer">
+                                            <button type="button"
+                                                onclick="confirmAction('unpay-form', '¿Quitar el pago?', 'El pedido volverá a contra entrega por cobrar y dejará de contar en los reportes.', 'warning', 'Sí, quitar pago')"
+                                                class="text-xs text-gray-500 hover:text-red-600 underline">
+                                                Quitar pago (me equivoqué)
+                                            </button>
+                                        </form>
+                                    @endif
+                                @endif
                             </div>
 
                             <div class="space-y-3">
@@ -548,7 +595,7 @@
         function confirmCancel(formId) {
             Swal.fire({
                 title: '¿Cancelar Pedido?',
-                text: "Esta acción repondrá el stock de los productos.",
+                text: "Esta acción repondrá el stock de los productos." + @json($pedido->pagado_en ? ' Como el pedido ya estaba pagado, quedará como Reembolsado (hay que devolver Q. ' . number_format($pedido->total, 2) . ' al cliente).' : ''),
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
@@ -726,5 +773,37 @@
 
             modal.show();
         }
+    </script>
+    {{-- Cantidad y descuento de cada producto se guardan solos, sin tener que dar Enter --}}
+    <script>
+        (function () {
+            var enviando = false;
+            document.querySelectorAll('form[id^="update-form-"]').forEach(function (form) {
+                var campos = Array.prototype.slice.call(form.querySelectorAll('input[name="cantidad"]'))
+                    .concat(Array.prototype.slice.call(document.querySelectorAll('input[name="descuento"][form="' + form.id + '"]')));
+
+                campos.forEach(function (campo) {
+                    var original = campo.value;
+                    var timer = null;
+
+                    function guardar() {
+                        clearTimeout(timer);
+                        if (enviando) return;
+                        if (campo.name === 'descuento' && campo.value.trim() === '') campo.value = '0';   // vacío = sin descuento
+                        if (campo.name === 'cantidad' && campo.value.trim() === '') return;                // la cantidad no puede ir vacía
+                        if (campo.value === original) return;                                              // no cambió nada
+                        if (!campo.checkValidity()) { campo.reportValidity(); return; }                    // fuera de rango
+                        enviando = true;
+                        campo.classList.add('opacity-60');
+                        form.requestSubmit ? form.requestSubmit() : form.submit();
+                    }
+
+                    // Mientras se escribe, espera un instante a que termine de teclear
+                    campo.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(guardar, 700); });
+                    // Flechitas del campo o salir de él: guarda de una vez
+                    campo.addEventListener('change', guardar);
+                });
+            });
+        })();
     </script>
 </x-app-layout>

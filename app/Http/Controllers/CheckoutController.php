@@ -113,6 +113,7 @@ class CheckoutController extends Controller
                 'total' => $total,
                 'cantidad_productos' => $cantidadTotal,
                 'estado' => 'pendiente',
+                'forma_pago' => 'contra_entrega',
                 'numero_pedido' => Pedido::generarNumeroPedido()
             ]);
 
