@@ -19,20 +19,28 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             var calendarEl = document.getElementById('calendar');
+            var movil = window.matchMedia('(max-width: 767.98px)').matches;
             var calendar = new FullCalendar.Calendar(calendarEl, {
-                initialView: 'dayGridMonth',
+                initialView: movil ? 'listMonth' : 'dayGridMonth',
                 locale: 'es', // Español
-                headerToolbar: {
+                headerToolbar: movil ? {
+                    left: 'prev,next',
+                    center: 'title',
+                    right: 'today'
+                } : {
                     left: 'prev,next today',
                     center: 'title',
                     right: 'dayGridMonth,timeGridWeek,listWeek'
                 },
+                footerToolbar: movil ? { center: 'dayGridMonth,listMonth' } : false,
                 buttonText: {
                     today: 'Hoy',
                     month: 'Mes',
                     week: 'Semana',
                     day: 'Día',
-                    list: 'Lista'
+                    list: 'Lista',
+                    listMonth: 'Lista',
+                    dayGridMonth: 'Mes'
                 },
                 events: @json($events),
                 datesSet: function (info) {
@@ -56,7 +64,7 @@
                     let titleEl = document.querySelector('.fc-toolbar-title');
                     if (titleEl) {
                         let formattedTotal = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ' }).format(total);
-                        titleEl.innerHTML = `${info.view.title} - <span style="font-size: 0.8em; color: #6b7280;">Total: ${formattedTotal}</span>`;
+                        titleEl.innerHTML = `${info.view.title} <span class="fc-total" style="font-size: 0.8em; color: #6b7280;">- Total: ${formattedTotal}</span>`;
                     }
                 },
                 eventClick: function (info) {
@@ -179,7 +187,7 @@
                         }
                     });
                 },
-                height: '100%', // Ocupar todo el alto del contenedor
+                height: movil ? 'auto' : '100%', // Ocupar todo el alto del contenedor (en celular crece con la lista)
                 themeSystem: 'standard'
             });
             calendar.render();
@@ -214,6 +222,18 @@
             /* Force pointer cursor */
             border: none !important;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        @media (max-width: 767.98px) {
+            .fc-toolbar-title { font-size: 1.05rem !important; text-align: center; line-height: 1.25; }
+            .fc-toolbar-title .fc-total { display: block; font-size: 0.78rem !important; }
+            .fc .fc-toolbar.fc-header-toolbar { margin-bottom: .75rem; gap: .35rem; }
+            .fc .fc-footer-toolbar { margin-top: .75rem; }
+            /* El calendario crece con su contenido en vez de ocupar un alto fijo */
+            #calendar, .h-100 { height: auto !important; }
+            .fc .fc-view-harness { min-height: 55vh; }
+            .fc .fc-button { padding: .35rem .6rem; font-size: .85rem; }
+            .fc .fc-list-event-title, .fc .fc-list-event-time { font-size: .9rem; }
         }
 
         .fc-daygrid-event {

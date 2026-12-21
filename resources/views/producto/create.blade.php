@@ -56,7 +56,7 @@
 
                             <!-- Inputs agrupados en 2 líneas de 3 elementos cada una -->
                             <div class="space-y-6">
-                                <div class="flex flex-wrap justify-between gap-4">
+                                <div class="flex flex-col md:flex-row md:justify-between gap-4">
                                     <div class="flex-1 min-w-0">
                                         <x-input-label for="detalle_producto" :value="__('Detalle del Producto')" />
                                         <x-text-input id="detalle_producto" class="block mt-1 w-full" type="text"
@@ -65,7 +65,7 @@
                                         <x-input-error :messages="$errors->get('detalle_producto')" class="mt-2" />
                                     </div>
 
-                                    <div class="col-md-6">
+                                    <div class="w-full md:w-1/2">
                                         <x-input-label for="Marca_Producto" :value="__('Marca del Producto')" />
                                         <select name="marcas_id" id="marcas_id" class="form-select">
                                             <option value="">Selecciona una marca</option>

@@ -26,7 +26,7 @@
             role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="{{ $uid }}"
             @if($enfocar ?? false) autofocus @endif>
         <button type="submit" class="btn text-white px-3" style="background-color: #d63384; border-color: #d63384;">
-            <i class="fas fa-search {{ $grande ? 'me-2' : '' }}" aria-hidden="true"></i>@if($grande) Buscar @endif
+            <i class="fas fa-search {{ $grande ? 'me-2 adm-bus-ico' : '' }}" aria-hidden="true"></i>@if($grande)<span class="adm-bus-btn-txt">Buscar</span>@endif
         </button>
     </div>
     <div id="{{ $uid }}" class="adm-bus-lista" role="listbox" hidden></div>
@@ -60,7 +60,12 @@
     .adm-bus-todos:hover, .adm-bus-todos.adm-act { background: #fff3f8; }
     .adm-bus-vacio { padding: 1rem; color: #6c757d; font-size: .92rem; }
     .adm-bus--grande .adm-bus-lista { min-width: 0; }
-    @media (max-width: 575px) { .adm-bus-lista { min-width: 0; } }
+    @media (max-width: 575px) {
+        .adm-bus-lista { min-width: 0; }
+        .adm-bus-btn-txt { display: none; }
+        .adm-bus-ico { margin-right: 0 !important; }
+        .adm-bus--grande .input-group-lg > .form-control, .adm-bus--grande .input-group-lg > .input-group-text, .adm-bus--grande .input-group-lg > .btn { font-size: 1rem; padding: .6rem .8rem; }
+    }
 </style>
 <script>
     (function () {

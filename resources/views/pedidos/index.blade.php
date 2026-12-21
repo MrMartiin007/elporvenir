@@ -11,8 +11,8 @@
             {{-- Filtros y Búsqueda --}}
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
                 <div class="p-6 bg-white border-b border-gray-200">
-                    <form method="GET" action="{{ route('pedidos.index') }}" class="flex flex-wrap gap-4 items-end">
-                        <div>
+                    <form method="GET" action="{{ route('pedidos.index') }}" class="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4 sm:items-end">
+                        <div class="w-full sm:w-auto">
                             <label for="estado" class="block text-sm font-medium text-gray-700">Estado</label>
                             <select name="estado" id="estado" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                                 <option value="">Todos</option>
@@ -24,20 +24,20 @@
                             </select>
                         </div>
                         
-                        <div class="flex-grow">
+                        <div class="flex-grow w-full sm:w-auto">
                             <label for="search" class="block text-sm font-medium text-gray-700">Buscar</label>
                             <input type="text" name="search" id="search" value="{{ request('search') }}" 
                                    placeholder="Nombre cliente o Número pedido..." 
                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                         </div>
 
-                        <button type="submit" class="inline-flex items-center px-4 py-2 bg-gray-800 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700 active:bg-gray-900 focus:outline-none focus:border-gray-900 focus:ring ring-gray-300 disabled:opacity-25 transition ease-in-out duration-150">
+                        <div class="flex gap-2 w-full sm:w-auto"><button type="submit" class="flex-1 sm:flex-none inline-flex items-center justify-center px-4 py-2 rounded-lg font-semibold text-sm text-white hover:opacity-90 transition" style="background-color:#d63384;"><i class="fas fa-filter mr-2"></i>
                             Filtrar
                         </button>
                         
-                        <a href="{{ route('pedidos.index') }}" class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-sm hover:text-gray-500 focus:outline-none focus:border-blue-300 focus:shadow-outline-blue active:text-gray-800 active:bg-gray-50 transition ease-in-out duration-150">
+                        <a href="{{ route('pedidos.index') }}" class="flex-1 sm:flex-none inline-flex items-center justify-center px-4 py-2 bg-white border border-gray-300 rounded-lg font-semibold text-sm text-gray-700 shadow-sm hover:bg-gray-50 transition">
                             Limpiar
-                        </a>
+                        </a></div>
                     </form>
                 </div>
             </div>

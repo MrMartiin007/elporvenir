@@ -269,18 +269,28 @@ class ShopController extends Controller
             abort(404);
         }
 
-        // Productos relacionados (misma marca, excluyendo el actual)
-        $relacionados = collect();
-        if ($producto->marcas_id) {
-            $relacionados = Producto::with(['marca', 'ultimaEntrada'])
-                ->where('marcas_id', $producto->marcas_id)
-                ->where('id', '!=', $producto->id)
-                ->whereHas('ultimaEntrada')
-                ->inRandomOrder()
-                ->take(4)
-                ->get();
-        }
+        // Productos recomendados: de 8 a 12. Primero los de la misma marca; si hay pocos, se completan con
+        // otros productos al azar. La lista se guarda 10 minutos para no ordenar el catálogo al azar en cada visita.
+        $idsRelacionados = Cache::remember('relacionados.' . $producto->id, 600, function () use ($producto) {
+            $base = fn () => $this->productosPortada()->where('id', '!=', $producto->id);
 
+            $ids = $producto->marcas_id
+                ? $base()->where('marcas_id', $producto->marcas_id)->inRandomOrder()->limit(12)->pluck('id')
+                : collect();
+
+            if ($ids->count() < 8) {
+                $ids = $ids->merge(
+                    $base()->whereNotIn('id', $ids->all())->inRandomOrder()->limit(12 - $ids->count())->pluck('id')
+                );
+            }
+
+            return $ids->values()->all();
+        });
+
+        $relacionados = $idsRelacionados
+            ? Producto::with(['marca', 'ultimaEntrada'])->whereIn('id', $idsRelacionados)->get()
+                ->sortBy(fn ($p) => array_search($p->id, $idsRelacionados))->values()
+            : collect();
         $carritoCount = collect(session()->get('carrito', []))->sum('cantidad');
         $enCarrito = session('carrito') && isset(session('carrito')[$producto->id]);
 
