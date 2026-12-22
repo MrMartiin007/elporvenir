@@ -19,24 +19,64 @@ class FacturaController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $buscar = request('buscar');
+        // Etiquetas de los estados (se usan en el filtro y en el resumen)
+        $estados = [
+            1 => 'Pendiente',
+            2 => 'Pagada (Efectivo)',
+            3 => 'Pagada (Cheque)',
+            4 => 'Pagada (Tarjeta)',
+            5 => 'Pagada (Depósito)',
+            0 => 'Anulada',
+        ];
 
-        $facturas = Factura::with('empresa')
-            ->when($buscar, function ($query, $buscar) {
-                $query->where('numero_factura', 'like', "%{$buscar}%")
-                    ->orWhereHas('empresa', function ($q) use ($buscar) {
-                        $q->where('nombre_empresa', 'like', "%{$buscar}%");
-                    });
+        // Filtros: todos opcionales y combinables
+        $base = Factura::query()
+            ->when(filled($request->buscar), function ($q) use ($request) {
+                $b = trim($request->buscar);
+                $q->where(function ($q) use ($b) {
+                    $q->where('numero_factura', 'like', "%{$b}%")
+                        ->orWhereHas('empresa', fn ($e) => $e->where('nombre_empresa', 'like', "%{$b}%"));
+                });
             })
+            ->when($request->estado === 'pagadas', fn ($q) => $q->whereIn('estado', [2, 3, 4, 5]))
+            ->when(
+                filled($request->estado) && array_key_exists((int) $request->estado, $estados) && $request->estado !== 'pagadas',
+                fn ($q) => $q->where('estado', (int) $request->estado)
+            )
+            ->when(filled($request->empresa), fn ($q) => $q->where('empresas_id', $request->empresa))
+            ->when(filled($request->desde), fn ($q) => $q->whereDate('created_at', '>=', $request->desde))
+            ->when(filled($request->hasta), fn ($q) => $q->whereDate('created_at', '<=', $request->hasta));
+
+        // Resumen de TODO lo que coincide con el filtro (no solo la página que se ve)
+        $porEstado = (clone $base)->selectRaw('estado, COUNT(*) as cantidad, COALESCE(SUM(monto), 0) as total')
+            ->groupBy('estado')->get()->keyBy('estado');
+
+        $resumen = [
+            'cantidad' => $porEstado->sum('cantidad'),
+            'total' => $porEstado->sum('total'),
+            // Las anuladas no son dinero real: el total principal no las cuenta (se muestran aparte)
+            'pendiente' => (float) ($porEstado[1]->total ?? 0),
+            'pagado' => (float) collect([2, 3, 4, 5])->sum(fn ($e) => $porEstado[$e]->total ?? 0),
+            'anulado' => (float) ($porEstado[0]->total ?? 0),
+            'cant_pendiente' => (int) ($porEstado[1]->cantidad ?? 0),
+            'cant_pagado' => (int) collect([2, 3, 4, 5])->sum(fn ($e) => $porEstado[$e]->cantidad ?? 0),
+            'cant_anulado' => (int) ($porEstado[0]->cantidad ?? 0),
+        ];
+        $resumen['total_valido'] = $resumen['pendiente'] + $resumen['pagado'];
+
+        $facturas = (clone $base)->with('empresa')
             ->orderBy('updated_at', 'desc')
             ->paginate(10)
-            ->appends(['buscar' => $buscar]);
+            ->withQueryString();
 
-        return view('factura.index', compact('facturas'));
+        $empresas = Empresa::orderBy('nombre_empresa')->get(['id', 'nombre_empresa']);
+        $hayFiltros = collect(['buscar', 'estado', 'empresa', 'desde', 'hasta'])
+            ->contains(fn ($k) => filled($request->$k));
+
+        return view('factura.index', compact('facturas', 'empresas', 'estados', 'resumen', 'hayFiltros'));
     }
-
     /**
      * Show the form for creating a new resource.
      */

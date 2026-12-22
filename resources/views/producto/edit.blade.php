@@ -65,7 +65,7 @@
 
                             <!-- Inputs -->
                             <div class="space-y-6">
-                                <div class="flex flex-wrap justify-between gap-4">
+                                <div class="flex flex-col md:flex-row md:justify-between gap-4">
                                     <div class="flex-1 min-w-0">
                                         <x-input-label for="detalle_producto" :value="__('Detalle del Producto')" />
                                         <x-text-input id="detalle_producto" class="block mt-1 w-full" type="text"

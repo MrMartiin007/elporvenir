@@ -12,6 +12,7 @@ export default defineConfig({
                 'resources/css/shop-product.css',
                 'resources/css/shop-layout.css',
                 'resources/css/shop-portada.css',
+                'resources/css/shop-filas.css',
                 'resources/css/shop-buscador.css',
                 'resources/css/shop-tema.css',
             ],

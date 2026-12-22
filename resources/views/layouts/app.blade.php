@@ -57,11 +57,18 @@
         @include('layouts.sidebar')
 
         <!-- Main Content -->
-        <div class="flex-grow-1 bg-gray-100 overflow-auto">
+        <div class="flex-grow-1 bg-gray-100 overflow-auto admin-main" style="min-width: 0;">
+            {{-- Barra superior con el botón del menú (solo celular y tablet) --}}
+            <div class="admin-topbar">
+                <button type="button" id="sidebarOpen" aria-label="Abrir menú"><i class="fas fa-bars"></i></button>
+                <img src="{{ asset('logo.jpg') }}" alt="Logo">
+                <strong>El Porvenir</strong>
+            </div>
+
             <!-- Page Heading -->
             @if (isset($header))
                 <header class="bg-white shadow">
-                    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                    <div class="admin-header max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex justify-between items-center flex-wrap gap-2">
                         <div>
                             {{ $header }}
                         </div>
@@ -133,12 +140,164 @@
             @endif
 
             <!-- Page Content -->
-            <main class="{{ request()->routeIs('calendario.*') ? 'h-100 p-0' : 'p-4' }}">
+            <main class="admin-contenido {{ request()->routeIs('calendario.*') ? 'h-100 p-0' : 'p-4' }}">
                 {{ $slot }}
             </main>
         </div>
     </div>
     </div>
+
+    <style>
+        /* Panel administrativo más compacto: Bootstrap, Tailwind e iconos miden en rem,
+           así que bajar el tamaño base reduce letras, botones, tablas y espacios a la vez. */
+        html { font-size: 14px; }
+        @media (min-width: 1800px) { html { font-size: 15px; } }
+
+        /* Celular y tablet: encabezado y contenido más compactos */
+        @media (max-width: 991.98px) {
+            .admin-header { padding-top: .75rem !important; padding-bottom: .75rem !important; }
+            .admin-header h2 { font-size: 1.1rem; margin: 0; }
+            .admin-contenido:not(.p-0) { padding: .75rem !important; }
+        }
+        @media (max-width: 575.98px) {
+            #tarifaDropdown { position: fixed !important; left: .75rem; right: .75rem; top: 118px; width: auto !important; }
+        }
+        /* Las tablas y formularios anchos se desplazan dentro de su caja, no empujan toda la página */
+        .admin-main { overflow-x: hidden; }
+    </style>
+
+    {{-- Adaptación a celular de los módulos del panel. Ventas se deja como está por ahora. --}}
+    @unless (request()->routeIs('ventas.*', 'detalle-venta.*'))
+        <style>
+            @media (max-width: 767.98px) {
+                /* Menos espacio perdido en cajas dentro de cajas */
+                .admin-contenido .p-6, .admin-contenido .sm\:p-8, .admin-contenido .p-8, .admin-contenido .p-5 { padding: .85rem !important; }
+                .admin-contenido .py-12 { padding-top: .5rem !important; padding-bottom: .5rem !important; }
+                .admin-contenido .max-w-7xl, .admin-contenido .max-w-xl, .admin-contenido .max-w-2xl, .admin-contenido .max-w-3xl, .admin-contenido .max-w-4xl { padding-left: .25rem; padding-right: .25rem; }
+                .admin-contenido .card-body { padding: .85rem; }
+
+                /* Campos a 16 px para que el celular no haga zoom al tocarlos */
+                .admin-contenido input:not([type=checkbox]):not([type=radio]):not([type=file]), .admin-contenido select, .admin-contenido textarea { font-size: 16px !important; }
+
+                /* Pestañas: una sola fila con scroll lateral */
+                .admin-contenido .nav-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+                .admin-contenido .nav-tabs::-webkit-scrollbar { display: none; }
+                .admin-contenido .nav-tabs .nav-link { white-space: nowrap; }
+
+                /* Controles de DataTables en columna */
+                .dataTables_wrapper .dataTables_length, .dataTables_wrapper .dataTables_filter,
+                .dataTables_wrapper .dataTables_info, .dataTables_wrapper .dataTables_paginate { float: none !important; text-align: left !important; margin-bottom: .5rem; }
+                .dataTables_wrapper .dataTables_filter label { display: block; width: 100%; }
+                .dataTables_wrapper .dataTables_filter input { width: 100% !important; margin: .25rem 0 0 !important; box-sizing: border-box; }
+                .dataTables_wrapper .dataTables_length select { box-sizing: border-box; }
+                .dataTables_wrapper .dataTables_paginate { text-align: center !important; }
+                .dt-container .dt-layout-row { flex-direction: column; align-items: stretch !important; gap: .5rem; }
+                .dt-container .dt-search, .dt-container .dt-search input { width: 100% !important; margin-left: 0 !important; box-sizing: border-box; }
+                .dt-container .dt-length select { box-sizing: border-box; }
+                .dt-container .dt-paging { text-align: center; }
+
+                /* Barras con botón de crear + buscador: una debajo de la otra, a todo el ancho */
+                .admin-contenido .d-flex.justify-content-between.align-items-center.border-bottom {
+                    flex-direction: column; align-items: stretch !important; gap: .6rem; padding: .85rem !important;
+                }
+                .admin-contenido .d-flex.justify-content-between.align-items-center.border-bottom > a.btn,
+                .admin-contenido .d-flex.justify-content-between.align-items-center.border-bottom > .btn,
+                .admin-contenido .d-flex.justify-content-between.align-items-center.border-bottom > form { width: 100%; }
+                .admin-contenido .d-flex.justify-content-between.align-items-center.border-bottom > form .input-group { width: 100%; flex-wrap: nowrap; }
+
+                /* Botones con el mismo aspecto: redondeados y fáciles de tocar */
+                .admin-contenido .btn:not(.btn-sm):not(.btn-lg) {
+                    display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+                    min-height: 42px; padding: .5rem 1rem; border-radius: 10px; font-weight: 600; font-size: .95rem;
+                    white-space: nowrap; line-height: 1.2;
+                }
+                .admin-contenido .btn:not(.btn-sm):not(.btn-lg) i { margin: 0 !important; }
+                .admin-contenido .input-group > .btn:not(.btn-sm) { border-radius: 0 10px 10px 0; padding: .5rem .9rem; }
+                .admin-contenido .input-group > .form-control:first-child { border-radius: 10px 0 0 10px; }
+                .admin-contenido .btn-sm { border-radius: 8px; }
+
+                /* Filas de botones al final de un formulario: reparten el ancho */
+                .admin-contenido .justify-end:has(> .btn, > button, > a),
+                .admin-contenido .justify-content-end:has(> .btn, > button, > a),
+                .admin-contenido .text-end:has(> .btn) { display: flex; gap: .6rem; flex-wrap: wrap; }
+                .admin-contenido .justify-end > .btn, .admin-contenido .justify-end > button, .admin-contenido .justify-end > a,
+                .admin-contenido .justify-content-end > .btn, .admin-contenido .text-end > .btn { flex: 1 1 140px; }
+
+                .admin-contenido .flex:has(> .btn) { flex-wrap: wrap; }
+                .admin-contenido .flex:has(> .btn) > .btn { flex: 1 1 140px; }
+                .admin-contenido form .flex:has(> a[class*="bg-"], > button[class*="bg-"]) { flex-wrap: wrap; gap: .6rem; }
+                .admin-contenido form .flex:has(> a[class*="bg-"], > button[class*="bg-"]) > a[class*="bg-"],
+                .admin-contenido form .flex:has(> a[class*="bg-"], > button[class*="bg-"]) > button[class*="bg-"] {
+                    flex: 1 1 130px; text-align: center; justify-content: center; border-radius: 10px; min-height: 42px; padding-top: .5rem; padding-bottom: .5rem;
+                }
+                /* Ubicaciones: nombre y botones del departamento ordenados */
+                .departamento-header > .d-flex { flex-wrap: wrap; gap: .5rem; }
+                .departamento-header > .d-flex > .d-flex { flex: 1 1 0; min-width: 0; flex-wrap: wrap; row-gap: .25rem; }
+                .departamento-header .action-buttons { display: flex; gap: .4rem; flex-shrink: 0; }
+                .departamento-header .action-buttons form { display: inline-flex; margin: 0; }
+                .departamento-header .action-buttons .btn { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; }
+                /* Ventanas emergentes que quepan en pantalla */
+                .modal-dialog { margin: .5rem; }
+                .swal2-popup { width: 92% !important; padding: 1rem !important; }
+
+                /* Tablas: cada fila se convierte en una tarjeta con "Etiqueta: valor" */
+                table.tabla-movil, table.tabla-movil tbody, table.tabla-movil tr, table.tabla-movil td { display: block; width: 100% !important; }
+                table.tabla-movil { border: 0 !important; min-width: 0 !important; }
+                table.tabla-movil thead, .dataTables_scrollHead { display: none !important; }
+                .dataTables_scrollBody { overflow: visible !important; height: auto !important; max-height: none !important; }
+                table.tabla-movil tbody tr {
+                    background: #fff; border: 1px solid #f0e4ea; border-radius: 12px; padding: .35rem .85rem;
+                    margin-bottom: .7rem; box-shadow: 0 1px 3px rgba(136, 14, 79, .07);
+                }
+                table.tabla-movil tbody td {
+                    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem;
+                    text-align: right !important; padding: .45rem 0 !important; border: 0 !important;
+                    border-bottom: 1px dashed #f1e6ec !important; white-space: normal !important; background: transparent !important;
+                }
+                table.tabla-movil tbody td:last-child { border-bottom: 0 !important; }
+                table.tabla-movil tbody td::before {
+                    content: attr(data-label); flex: 0 0 34%; max-width: 34%; text-align: left; font-size: .68rem;
+                    font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8a7b83;
+                }
+                table.tabla-movil tbody td[data-label=""]::before { display: none; }
+                table.tabla-movil tbody td[data-label=""] { justify-content: flex-end; }
+                table.tabla-movil tbody td[colspan] { display: block; text-align: center !important; }
+                table.tabla-movil tbody td[colspan]::before { display: none; }
+            }
+        </style>
+
+        <script>
+            // Pone a cada celda el nombre de su columna para que la tarjeta de celular sepa qué dato es
+            (function () {
+                var contenedor = document.querySelector('.admin-contenido');
+                if (!contenedor) return;
+
+                function etiquetar(tabla) {
+                    if (tabla.closest('.fc, .modal, .swal2-container, [data-sin-tarjetas]') || tabla.hasAttribute('data-sin-tarjetas')) return;
+                    var cabeceras = tabla.querySelectorAll('thead tr:last-child th');
+                    if (!cabeceras.length) return;
+                    var nombres = Array.prototype.map.call(cabeceras, function (th) {
+                        return th.textContent.replace(/\s+/g, ' ').trim();
+                    });
+                    tabla.classList.add('tabla-movil');
+                    tabla.querySelectorAll('tbody tr').forEach(function (tr) {
+                        Array.prototype.forEach.call(tr.children, function (td, i) {
+                            if (td.tagName === 'TD' && !td.hasAttribute('data-label')) {
+                                td.setAttribute('data-label', td.colSpan > 1 ? '' : (nombres[i] || ''));
+                            }
+                        });
+                    });
+                }
+
+                function revisar() { contenedor.querySelectorAll('table').forEach(etiquetar); }
+
+                var espera = null;
+                new MutationObserver(function () { clearTimeout(espera); espera = setTimeout(revisar, 60); })
+                    .observe(contenedor, { childList: true, subtree: true });
+                revisar();
+            })();
+        </script>
+    @endunless
 
     <script>
         function toggleTarifaDropdown() {

@@ -25,7 +25,7 @@ class ReporteController extends Controller
             ->distinct()
             ->pluck('anio');
 
-        $aniosPedidos = Pedido::selectRaw('YEAR(created_at) as anio')
+        $aniosPedidos = Pedido::whereNotNull('pagado_en')->selectRaw('YEAR(pagado_en) as anio')
             ->distinct()
             ->pluck('anio');
 
@@ -145,14 +145,14 @@ class ReporteController extends Controller
         // ============================================
         // PEDIDOS ONLINE (nuevo)
         // ============================================
-        $estadosValidos = ['confirmado', 'en_proceso', 'enviado', 'entregado'];
-
+        // Un pedido cuenta cuando su dinero ya se cobró (pagado de una vez, o contra entrega ya entregado/cobrado)
+        // y no fue cancelado. El mes y el año son los de la fecha de cobro.
         $queryPedidos = Pedido::with(['detalles.producto'])
-            ->whereYear('created_at', $anio)
-            ->whereIn('estado', $estadosValidos);
+            ->cobrados()
+            ->whereYear('pagado_en', $anio);
 
         if ($mes != 'todos') {
-            $queryPedidos->whereMonth('created_at', $mes);
+            $queryPedidos->whereMonth('pagado_en', $mes);
         }
 
         $pedidos = $queryPedidos->get();
@@ -206,7 +206,7 @@ class ReporteController extends Controller
         }
 
         foreach ($pedidos as $pedido) {
-            $fecha = Carbon::parse($pedido->created_at);
+            $fecha = Carbon::parse($pedido->pagado_en);
             $key = ($mes == 'todos') ? $fecha->month : $fecha->day;
 
             if (isset($datosPedidosGrafico[$key])) {
@@ -245,7 +245,14 @@ class ReporteController extends Controller
             ->get()
             ->keyBy('estado');
 
+        // Dinero de contra entrega que va en camino y todavía no se cobra (no entra al total de ventas)
+        $porCobrarQuery = Pedido::porCobrar();
+        $porCobrarMonto = (float) (clone $porCobrarQuery)->sum('total');
+        $porCobrarCantidad = (clone $porCobrarQuery)->count();
+
         return view('reporte.index', compact(
+            'porCobrarMonto',
+            'porCobrarCantidad',
             'totalVentas',
             'costoTotal',
             'gananciaTotal',

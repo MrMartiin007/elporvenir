@@ -75,7 +75,7 @@
     <script type="application/ld+json">{!! json_encode($ldProducto, $ldFlags) !!}</script>
     <script type="application/ld+json">{!! json_encode($ldMigasProducto, $ldFlags) !!}</script>
 
-    @vite(['resources/css/shop-product.css', 'resources/css/shop-buscador.css', 'resources/css/shop-tema.css'])
+    @vite(['resources/css/shop-product.css', 'resources/css/shop-filas.css', 'resources/css/shop-buscador.css', 'resources/css/shop-tema.css'])
     @include('partials.temporada')
 </head>
 
@@ -221,39 +221,23 @@
             </div>
         </div>
 
-        <!-- Related Products -->
+        <!-- Productos recomendados: carrusel que avanza solo -->
         @if($relacionados->count() > 0)
             <div class="related-section">
-                <h2 class="related-title">Productos Relacionados</h2>
-                <div class="row row-cols-2 row-cols-md-4 g-3">
-                    @foreach($relacionados as $rel)
-                        <div class="col">
-                            <a href="{{ route('producto.show', ['hash' => $rel->hash_id, 'slug' => $rel->slug]) }}"
-                                class="card card-product text-decoration-none">
-                                <div class="card-img-wrapper">
-                                    @if($rel->foto_producto)
-                                        <x-product-img :path="$rel->foto_producto" class="card-img-top"
-                                            :alt="$rel->detalle_producto" sizes="(max-width: 768px) 50vw, 25vw"
-                                            loading="lazy" decoding="async" />
-                                    @else
-                                        <div class="text-muted"><i class="fas fa-image fa-3x"></i></div>
-                                    @endif
-                                </div>
-                                <div class="card-body">
-                                    <span class="card-category">{{ $rel->marca->nombre_marca ?? 'General' }}</span>
-                                    <h3 class="card-title-product">{{ $rel->detalle_producto }}</h3>
-                                    @if($rel->ultimaEntrada && $rel->ultimaEntrada->precio_venta)
-                                        <span class="card-price">Q.
-                                            {{ number_format($rel->ultimaEntrada->precio_venta, 2) }}</span>
-                                    @endif
-                                </div>
-                            </a>
-                        </div>
-                    @endforeach
+                <h2 class="related-title">Productos recomendados</h2>
+                <div class="fila-productos" data-fila>
+                    <div class="fila-pista fila-pista--recom" data-pista>
+                        @foreach($relacionados as $p)
+                            @include('partials.product-card-mini', ['p' => $p])
+                        @endforeach
+                    </div>
+                    @if($relacionados->count() > 2)
+                        <button type="button" class="fila-flecha fila-flecha--prev" data-dir="-1" aria-label="Anteriores"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                        <button type="button" class="fila-flecha fila-flecha--next" data-dir="1" aria-label="Siguientes"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+                    @endif
                 </div>
             </div>
         @endif
-
     </div>
 
     <!-- Footer -->
@@ -316,6 +300,7 @@
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     @include('partials.cart-ajax')
+    @include('partials.filas-productos-js')
 </body>
 
 </html>

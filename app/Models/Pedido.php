@@ -20,10 +20,77 @@ class Pedido extends Model
         'envio',
         'cantidad_productos',
         'estado',
-        'numero_pedido'
+        'numero_pedido',
+        'canal',
+        'creado_por',
+        'forma_pago',
+        'pagado_en',
+        'pagado_por',
+        'reembolsado_en',
     ];
 
+    /** Canales de venta. 'web' es la tienda en línea; los demás se cargan a mano desde el panel. */
+    public const CANALES = [
+        'web' => ['nombre' => 'Web', 'icono' => 'fas fa-globe', 'color' => '#0d6efd'],
+        'whatsapp' => ['nombre' => 'WhatsApp', 'icono' => 'fa-brands fa-whatsapp', 'color' => '#25d366'],
+        'facebook' => ['nombre' => 'Facebook', 'icono' => 'fa-brands fa-facebook-f', 'color' => '#1877f2'],
+        'tiktok' => ['nombre' => 'TikTok', 'icono' => 'fa-brands fa-tiktok', 'color' => '#111111'],
+        'instagram' => ['nombre' => 'Instagram', 'icono' => 'fa-brands fa-instagram', 'color' => '#d62976'],
+    ];
+
+    /** Solo los canales de redes sociales (los que se registran desde el panel). */
+    public static function canalesSociales(): array
+    {
+        return array_values(array_diff(array_keys(self::CANALES), ['web']));
+    }
+
+    public function getCanalInfoAttribute(): array
+    {
+        return self::CANALES[$this->canal ?? 'web'] ?? self::CANALES['web'];
+    }
+
+    public function esWeb(): bool
+    {
+        return ($this->canal ?? 'web') === 'web';
+    }
+
+    public const FORMAS_PAGO = [
+        'contra_entrega' => 'Contra entrega',
+        'pagado' => 'Pagado',
+    ];
+
+    /** ¿Ya entró el dinero de este pedido? */
+    public function estaPagado(): bool
+    {
+        return $this->pagado_en !== null;
+    }
+
+    /** Pedidos cuyo dinero ya se cobró y no fueron cancelados: son los que cuentan en los reportes. */
+    public function scopeCobrados($query)
+    {
+        return $query->whereNotNull('pagado_en')->where('estado', '!=', 'cancelado');
+    }
+
+    /** Contra entrega que todavía no se cobra (dinero por recibir). */
+    public function scopePorCobrar($query)
+    {
+        return $query->where('forma_pago', 'contra_entrega')->whereNull('pagado_en')
+            ->whereNotIn('estado', ['cancelado', 'pendiente']);
+    }
+
+    /** Registra el cobro (si aún no estaba registrado). */
+    public function marcarPagado(?int $usuarioId = null): void
+    {
+        if ($this->pagado_en === null) {
+            $this->pagado_en = now();
+            $this->pagado_por = $usuarioId;
+            $this->save();
+        }
+    }
+
     protected $casts = [
+        'pagado_en' => 'datetime',
+        'reembolsado_en' => 'datetime',
         'subtotal' => 'decimal:2',
         'descuento' => 'decimal:2',
         'total' => 'decimal:2',

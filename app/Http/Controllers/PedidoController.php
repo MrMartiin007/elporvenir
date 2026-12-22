@@ -6,6 +6,9 @@ use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\DatosEnvio;
 use App\Models\DetallePedido;
+use App\Models\Departamento;
+use App\Models\Municipio;
+use App\Models\TarifaEnvio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +20,10 @@ class PedidoController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Pedido::query();
+        // Pestaña activa: web por defecto; el resto son redes sociales
+        $canal = array_key_exists($request->query('canal'), Pedido::CANALES) ? $request->query('canal') : 'web';
+
+        $query = Pedido::query()->where('canal', $canal);
 
         // Filtro por estado
         if ($request->filled('estado')) {
@@ -33,11 +39,196 @@ class PedidoController extends Controller
             });
         }
 
-        $pedidos = $query->orderBy('created_at', 'desc')->paginate(10);
+        // Filtro por forma de pago
+        $pago = $request->query('pago');
+        if ($pago === 'pagado') {
+            $query->where('forma_pago', 'pagado');
+        } elseif ($pago === 'contra_entrega') {
+            $query->where('forma_pago', 'contra_entrega');
+        } elseif ($pago === 'por_cobrar') {
+            $query->porCobrar();
+        } elseif ($pago === 'reembolsado') {
+            $query->whereNotNull('reembolsado_en');
+        }
 
-        return view('pedidos.index', compact('pedidos'));
+        // Resumen de dinero según los filtros activos (sin contar cancelados)
+        $resumen = [
+            'cobrado' => (float) (clone $query)->cobrados()->sum('total'),
+            'por_cobrar' => (float) (clone $query)->porCobrar()->sum('total'),
+            'cant_por_cobrar' => (clone $query)->porCobrar()->count(),
+        ];
+
+        $pedidos = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
+
+        // Pedidos pendientes por canal (el numerito de cada pestaña)
+        $pendientesPorCanal = Pedido::where('estado', 'pendiente')
+            ->selectRaw('canal, COUNT(*) as cuenta')
+            ->groupBy('canal')
+            ->pluck('cuenta', 'canal');
+
+        return view('pedidos.index', compact('pedidos', 'canal', 'pendientesPorCanal', 'resumen'));
     }
 
+    /**
+     * Pantalla para registrar un pedido que llegó por una red social.
+     */
+    public function create(Request $request)
+    {
+        $canal = in_array($request->query('canal'), Pedido::canalesSociales(), true)
+            ? $request->query('canal')
+            : Pedido::canalesSociales()[0];
+
+        $tarifa = TarifaEnvio::where('activo', true)->latest()->first();
+        $envio = $tarifa ? (float) $tarifa->costo : 35.00;
+
+        $departamentos = Departamento::activos()->orderBy('nombre')->get(['id', 'nombre']);
+
+        // Si el guardado falló, se reconstruye el carrito con lo que se había escogido
+        $previos = collect(old('items', []))->filter(fn ($i) => !empty($i['producto_id']));
+        $itemsPrevios = [];
+        if ($previos->isNotEmpty()) {
+            $productos = Producto::with(['ultimaEntrada', 'marca'])
+                ->whereIn('id', $previos->pluck('producto_id'))->get()->keyBy('id');
+            foreach ($previos as $item) {
+                $prod = $productos->get($item['producto_id']);
+                if ($prod) {
+                    $itemsPrevios[] = $this->productoParaPanel($prod) + ['cantidad' => max(1, (int) ($item['cantidad'] ?? 1))];
+                }
+            }
+        }
+
+        return view('pedidos.crear', compact('canal', 'envio', 'departamentos', 'itemsPrevios'));
+    }
+
+    /**
+     * Guardar un pedido de red social. Funciona como un pedido en línea, pero nace "confirmado"
+     * y el stock se descuenta al registrarlo.
+     */
+    public function store(Request $request)
+    {
+        $datos = $request->validate([
+            'canal' => 'required|in:' . implode(',', Pedido::canalesSociales()),
+            'items' => 'required|array|min:1',
+            'items.*.producto_id' => 'required|integer|exists:productos,id',
+            'items.*.cantidad' => 'required|integer|min:1|max:999',
+            'nombre' => 'required|string|max:255',
+            'telefono' => 'required|string|max:20',
+            'departamento_id' => 'required|exists:departamentos,id',
+            'municipio_id' => 'required|exists:municipios,id',
+            'direccion' => 'required|string|max:500',
+            'notas' => 'nullable|string|max:1000',
+            'envio' => 'required|numeric|min:0|max:99999',
+            'forma_pago' => 'required|in:contra_entrega,pagado',
+        ], [
+            'forma_pago.required' => 'Indica si el pedido es contra entrega o ya está pagado.',
+            'items.required' => 'Agrega al menos un producto al pedido.',
+            'items.min' => 'Agrega al menos un producto al pedido.',
+            'nombre.required' => 'El nombre del cliente es obligatorio.',
+            'telefono.required' => 'El teléfono es obligatorio.',
+            'departamento_id.required' => 'Selecciona el departamento.',
+            'municipio_id.required' => 'Selecciona el municipio.',
+            'direccion.required' => 'La dirección de entrega es obligatoria.',
+            'envio.required' => 'Indica el costo de envío (puede ser 0).',
+        ]);
+
+        // El municipio debe pertenecer al departamento escogido
+        $municipioValido = Municipio::where('id', $datos['municipio_id'])
+            ->where('departamento_id', $datos['departamento_id'])->exists();
+        if (!$municipioValido) {
+            return back()->withInput()->withErrors(['municipio_id' => 'El municipio no corresponde al departamento.']);
+        }
+
+        // Un mismo producto repetido se suma en una sola línea
+        $cantidades = [];
+        foreach ($datos['items'] as $item) {
+            $id = (int) $item['producto_id'];
+            $cantidades[$id] = ($cantidades[$id] ?? 0) + (int) $item['cantidad'];
+        }
+
+        $productos = Producto::with('ultimaEntrada')->whereIn('id', array_keys($cantidades))->get()->keyBy('id');
+
+        // Precios y stock siempre se toman de la base, nunca de lo que mande el navegador
+        $problemas = [];
+        $lineas = [];
+        foreach ($cantidades as $id => $cantidad) {
+            $producto = $productos->get($id);
+            $precio = (float) ($producto?->ultimaEntrada?->precio_venta ?? 0);
+
+            if (!$producto || $precio <= 0) {
+                $problemas[] = ($producto->detalle_producto ?? "Producto #$id") . ': no tiene precio de venta.';
+                continue;
+            }
+            if ((int) $producto->stock < $cantidad) {
+                $problemas[] = $producto->detalle_producto . ': solo hay ' . (int) $producto->stock . ' en existencia.';
+                continue;
+            }
+            $lineas[] = ['producto' => $producto, 'cantidad' => $cantidad, 'precio' => $precio];
+        }
+
+        if ($problemas) {
+            return back()->withInput()->with('error', 'Revisa el pedido: ' . implode(' ', $problemas));
+        }
+
+        DB::beginTransaction();
+        try {
+            $subtotal = collect($lineas)->sum(fn ($l) => $l['precio'] * $l['cantidad']);
+            $envio = round((float) $datos['envio'], 2);
+
+            $pedido = Pedido::create([
+                'nombre_cliente' => $datos['nombre'],
+                'telefono_cliente' => $datos['telefono'],
+                'email_cliente' => null,
+                'departamento_id' => $datos['departamento_id'],
+                'municipio_id' => $datos['municipio_id'],
+                'direccion_cliente' => $datos['direccion'],
+                'notas_cliente' => $datos['notas'] ?? '',
+                'subtotal' => $subtotal,
+                'descuento' => 0,
+                'envio' => $envio,
+                'total' => $subtotal + $envio,
+                'cantidad_productos' => collect($lineas)->sum('cantidad'),
+                // Los pedidos de redes sociales nacen confirmados (el stock se descuenta aquí mismo)
+                'estado' => 'confirmado',
+                'numero_pedido' => Pedido::generarNumeroPedido(),
+                'canal' => $datos['canal'],
+                'creado_por' => auth()->id(),
+                'forma_pago' => $datos['forma_pago'],
+                // Si el cliente ya pagó, el dinero cuenta desde que se registra el pedido
+                'pagado_en' => $datos['forma_pago'] === 'pagado' ? now() : null,
+                'pagado_por' => $datos['forma_pago'] === 'pagado' ? auth()->id() : null,
+            ]);
+
+            foreach ($lineas as $l) {
+                DetallePedido::create([
+                    'pedidos_id' => $pedido->id,
+                    'productos_id' => $l['producto']->id,
+                    'cantidad' => $l['cantidad'],
+                    'precio_unitario' => $l['precio'],
+                    'descuento' => 0,
+                    'subtotal' => $l['precio'] * $l['cantidad'],
+                ]);
+
+                // Al nacer confirmado se descuenta el stock, bloqueando la fila para no vender de más
+                $producto = Producto::lockForUpdate()->find($l['producto']->id);
+                if (!$producto || (int) $producto->stock < $l['cantidad']) {
+                    throw new \RuntimeException(($producto->detalle_producto ?? 'Producto') . ': ya no hay existencia suficiente.');
+                }
+                $producto->decrement('stock', $l['cantidad']);
+            }
+
+            DB::commit();
+
+            return redirect()->route('pedidos.show', $pedido->id)
+                ->with('success', 'Pedido de ' . Pedido::CANALES[$datos['canal']]['nombre'] . ' registrado como ' . $pedido->numero_pedido . '. Ya quedó confirmado y el stock se descontó.');
+        } catch (\RuntimeException $e) {
+            DB::rollBack();
+            return back()->withInput()->with('error', 'Revisa el pedido: ' . $e->getMessage());
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Error al registrar pedido de red social', ['exception' => $e]);
+            return back()->withInput()->with('error', 'No se pudo guardar el pedido. Intenta de nuevo.');
+        }
+    }
     /**
      * Mostrar detalles del pedido
      */
@@ -107,6 +298,25 @@ class PedidoController extends Controller
 
             // Actualizar estado
             $pedido->estado = $nuevoEstado;
+
+            // Cancelar un pedido que ya estaba pagado: el pago pasa a "reembolsado"
+            if ($nuevoEstado === 'cancelado' && $pedido->pagado_en !== null && $pedido->reembolsado_en === null) {
+                $pedido->reembolsado_en = now();
+            }
+
+            // Reactivar un pedido reembolsado: ese pago ya no existe, vuelve a contra entrega por cobrar
+            if ($estadoAnterior === 'cancelado' && $nuevoEstado !== 'cancelado' && $pedido->reembolsado_en !== null) {
+                $pedido->reembolsado_en = null;
+                $pedido->pagado_en = null;
+                $pedido->pagado_por = null;
+                $pedido->forma_pago = 'contra_entrega';
+            }
+
+            // Al entregar, el repartidor cobra: el pedido contra entrega queda pagado
+            if ($nuevoEstado === 'entregado' && $pedido->pagado_en === null) {
+                $pedido->pagado_en = now();
+                $pedido->pagado_por = auth()->id();
+            }
             $pedido->save();
 
             DB::commit();
@@ -120,41 +330,91 @@ class PedidoController extends Controller
     }
 
     /**
+     * Registrar (o deshacer) el cobro de un pedido contra entrega.
+     */
+    public function actualizarPago(Request $request, Pedido $pedido)
+    {
+        $request->validate(['accion' => 'required|in:pagar,deshacer']);
+
+        if ($pedido->estado === 'cancelado') {
+            return back()->with('error', 'Un pedido cancelado no se puede cobrar.');
+        }
+
+        if ($request->accion === 'pagar') {
+            if ($pedido->pagado_en !== null) {
+                return back()->with('info', 'El pedido ya estaba pagado.');
+            }
+            // Solo se puede marcar como pagado un pedido confirmado (los pendientes primero se confirman)
+            if ($pedido->estado !== 'confirmado') {
+                return back()->with('error', 'Confirma el pedido antes de marcarlo como pagado.');
+            }
+            // Si se marca antes de entregarlo, el cliente ya pagó: queda como "Pagado".
+            // Solo si ya fue entregado se considera cobro contra entrega.
+            if ($pedido->estado !== 'entregado') {
+                $pedido->forma_pago = 'pagado';
+            }
+            $pedido->pagado_en = now();
+            $pedido->pagado_por = auth()->id();
+            $pedido->save();
+
+            return back()->with('success', $pedido->forma_pago === 'pagado'
+                ? 'Pedido marcado como pagado.'
+                : 'Cobro contra entrega registrado.');
+        }
+
+        // Deshacer: solo pagos registrados por un usuario (los pedidos antiguos no se tocan)
+        if ($pedido->pagado_en === null || $pedido->pagado_por === null || $pedido->estado === 'entregado') {
+            return back()->with('error', 'Este pago no se puede deshacer.');
+        }
+        $pedido->forma_pago = 'contra_entrega';
+        $pedido->pagado_en = null;
+        $pedido->pagado_por = null;
+        $pedido->save();
+
+        return back()->with('success', 'Se quitó el pago: el pedido vuelve a contra entrega por cobrar.');
+    }
+
+    /**
      * Buscar productos para agregar al pedido (AJAX)
      */
     public function searchProducts(Request $request)
     {
-        $term = $request->get('term');
+        $term = trim((string) $request->get('term'));
 
-        Log::info("Buscando producto: " . $term);
+        $query = Producto::with(['ultimaEntrada', 'marca']);
 
-        $query = Producto::query();
-
-        if (!empty($term)) {
-            $query->where(function ($q) use ($term) {
-                $q->where('codigo_producto', 'like', "%$term%")
-                    ->orWhereHas('codigos', fn ($c) => $c->where('codigo', 'like', "%$term%"))
-                    ->orWhere('detalle_producto', 'like', "%$term%");
-            });
+        if ($term !== '') {
+            // Cada palabra debe aparecer en el código, un código adicional, el nombre o la marca
+            foreach (preg_split('/\s+/', $term) as $palabra) {
+                $query->where(function ($q) use ($palabra) {
+                    $q->where('codigo_producto', 'like', "%$palabra%")
+                        ->orWhereHas('codigos', fn ($c) => $c->where('codigo', 'like', "%$palabra%"))
+                        ->orWhere('detalle_producto', 'like', "%$palabra%")
+                        ->orWhereHas('marca', fn ($m) => $m->where('nombre_marca', 'like', "%$palabra%"));
+                });
+            }
+            // Primero el código exacto (lector de barras)
+            $query->orderByRaw('CASE WHEN codigo_producto = ? THEN 0 ELSE 1 END', [$term]);
         }
 
-        $productos = $query->take(20)->get();
+        $productos = $query->orderBy('detalle_producto')->take(20)->get();
 
-        // Formatear para respuesta JSON incluyendo precio y stock
-        $results = $productos->map(function ($prod) {
-            return [
-                'id' => $prod->id,
-                'codigo' => $prod->codigo_producto,
-                'nombre' => $prod->detalle_producto,
-                'stock' => $prod->stock,
-                'precio' => $prod->ultimaEntrada ? $prod->ultimaEntrada->precio_venta : 0,
-                'imagen' => $prod->foto_producto ? asset('storage/' . $prod->foto_producto) : null
-            ];
-        });
-
-        return response()->json($results);
+        return response()->json($productos->map(fn ($prod) => $this->productoParaPanel($prod))->values());
     }
 
+    /** Datos de un producto para las pantallas del panel (búsqueda y carrito). */
+    private function productoParaPanel(Producto $prod): array
+    {
+        return [
+            'id' => $prod->id,
+            'codigo' => $prod->codigo_producto,
+            'nombre' => $prod->detalle_producto,
+            'marca' => $prod->marca->nombre_marca ?? null,
+            'stock' => (int) $prod->stock,
+            'precio' => (float) ($prod->ultimaEntrada->precio_venta ?? 0),
+            'imagen' => $prod->foto_producto ? asset('storage/' . $prod->foto_producto) : null,
+        ];
+    }
     /**
      * Agregar producto al pedido
      */
@@ -393,8 +653,10 @@ class PedidoController extends Controller
         $tarifa = \App\Models\TarifaEnvio::where('activo', true)->latest()->first();
         $costoEnvio = $tarifa ? $tarifa->costo : 35.00; // Default 35 si no hay config
 
-        // Actualizamos el envío del pedido al valor actual
-        $pedido->envio = $costoEnvio;
+        // Los pedidos web siguen la tarifa vigente; los de redes sociales conservan el envío acordado con el cliente
+        if ($pedido->esWeb()) {
+            $pedido->envio = $costoEnvio;
+        }
 
         // 3. Calcular Total
         if ($pedido->subtotal > 0) {

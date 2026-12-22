@@ -238,6 +238,20 @@
                         </div>
                     @endforeach
                 </div>
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                    <div>
+                        <div class="text-sm font-semibold text-amber-800">Por cobrar (contra entrega en camino)</div>
+                        <div class="text-xs text-amber-700">
+                            Pedidos confirmados, en proceso o enviados que todavía no se cobran. No están sumados en las ventas de arriba;
+                            entran cuando se entregan o se marcan como pagados.
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xl font-bold text-amber-800">Q{{ number_format($porCobrarMonto, 2) }}</div>
+                        <div class="text-xs text-amber-700">{{ number_format($porCobrarCantidad) }} {{ $porCobrarCantidad === 1 ? 'pedido' : 'pedidos' }}</div>
+                    </div>
+                </div>
             </div>
 
         </div>
