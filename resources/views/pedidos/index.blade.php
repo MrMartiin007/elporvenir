@@ -122,6 +122,7 @@
                                 <option value="pagado" {{ request('pago') == 'pagado' ? 'selected' : '' }}>Pagado (por adelantado)</option>
                                 <option value="contra_entrega" {{ request('pago') == 'contra_entrega' ? 'selected' : '' }}>Contra entrega</option>
                                 <option value="por_cobrar" {{ request('pago') == 'por_cobrar' ? 'selected' : '' }}>Por cobrar</option>
+                                <option value="deposito" {{ request('pago') == 'deposito' ? 'selected' : '' }}>Pendiente de depósito</option>
                                 <option value="reembolsado" {{ request('pago') == 'reembolsado' ? 'selected' : '' }}>Reembolsado</option>
                             </select>
                         </div>
@@ -177,7 +178,13 @@
                             @forelse($pedidos as $pedido)
                             <tr>
                                 <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                    @if($pedido->esNuevo())
+                                        <span class="inline-block w-2.5 h-2.5 mr-1 rounded-full bg-blue-600" title="Pedido nuevo, sin abrir"></span>
+                                    @endif
                                     {{ $pedido->numero_pedido }}
+                                    @if($pedido->esNuevo())
+                                        <span class="ml-1 px-2 rounded-full text-xs font-bold text-white bg-blue-600">Nuevo</span>
+                                    @endif
                                     @if($pedido->datosEnvio?->numero_guia)
                                         <div class="mt-1 text-xs font-normal text-gray-500" title="Número de guía del envío">
                                             <i class="fas fa-truck mr-1"></i>Envío: <span class="font-mono font-semibold text-gray-700">{{ $pedido->datosEnvio->numero_guia }}</span>
@@ -235,6 +242,16 @@
                                             <i class="fas fa-truck"></i>
                                         </span>
                                     @endif
+                                    @if($pedido->pendienteDeposito())
+                                        <form action="{{ route('pedidos.pago', $pedido->id) }}" method="POST" class="block mt-1 form-deposito"
+                                            data-mensaje="Pedido {{ $pedido->numero_pedido }} por Q. {{ number_format($pedido->total_sin_envio, 2) }}. Contará en los reportes y no se puede deshacer.">
+                                            @csrf
+                                            <input type="hidden" name="accion" value="depositar">
+                                            <button type="submit" class="px-2 py-1 rounded-md text-xs bg-orange-500 hover:bg-orange-600 text-white transition duration-150 ease-in-out" title="Confirmar que ya te depositaron">
+                                                <i class="fas fa-check mr-1"></i>Depositado
+                                            </button>
+                                        </form>
+                                    @endif
                                 </td>
                             </tr>
                             @empty
@@ -254,4 +271,19 @@
             </div>
         </div>
     </div>
+    <script>
+        document.querySelectorAll('.form-deposito').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                if (!window.Swal) {
+                    if (confirm('¿Ya te depositaron? ' + form.dataset.mensaje)) form.submit();
+                    return;
+                }
+                Swal.fire({
+                    title: '¿Ya te depositaron?', text: form.dataset.mensaje, icon: 'question', showCancelButton: true,
+                    confirmButtonText: 'Sí, confirmar depósito', cancelButtonText: 'Cancelar', confirmButtonColor: '#d63384'
+                }).then(function (r) { if (r.isConfirmed) form.submit(); });
+            });
+        });
+    </script>
 </x-app-layout>

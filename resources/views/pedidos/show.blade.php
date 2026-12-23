@@ -235,7 +235,7 @@
                                     </div>
                                 @elseif ($pedido->estado !== 'cancelado')
                                     <div class="text-xs text-gray-500 mt-1">
-                                        {{ $pedido->estado === 'pendiente' ? 'Confirma el pedido para poder marcarlo como pagado.' : 'Si no se marca antes, se cobra al entregar.' }}
+                                        {{ $pedido->pendienteDeposito() ? 'Entregado. Confirma el depósito cuando la paquetería te pague.' : ($pedido->estado === 'pendiente' ? 'Confirma el pedido para poder marcarlo como pagado.' : 'Si no se marca antes, se cobra contra entrega.') }}
                                     </div>
                                 @endif
 
@@ -245,9 +245,19 @@
                                             @csrf
                                             <input type="hidden" name="accion" value="pagar">
                                             <button type="button"
-                                                onclick="confirmAction('pay-form', '¿Marcar como pagado?', '{{ $pedido->estado === 'entregado' ? 'Se registra el cobro contra entrega de este pedido' : 'El cliente ya pagó este pedido' }} (Q. {{ number_format($pedido->total, 2) }}) y contará en los reportes.', 'question', 'Sí, marcar como pagado')"
+                                                onclick="confirmAction('pay-form', '¿Marcar como pagado?', 'El cliente ya pagó este pedido (Q. {{ number_format($pedido->total, 2) }}) y contará en los reportes.', 'question', 'Sí, marcar como pagado')"
                                                 class="w-full inline-flex items-center justify-center px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold uppercase tracking-wide transition">
                                                 <i class="fas fa-hand-holding-dollar mr-2"></i> Marcar como pagado
+                                            </button>
+                                        </form>
+                                    @elseif ($pedido->pendienteDeposito())
+                                        <form id="deposit-form" action="{{ route('pedidos.pago', $pedido->id) }}" method="POST" class="mt-2">
+                                            @csrf
+                                            <input type="hidden" name="accion" value="depositar">
+                                            <button type="button"
+                                                onclick="confirmAction('deposit-form', '¿Ya te depositaron?', 'El pedido quedará cobrado y contará en los reportes. No se puede deshacer.', 'question', 'Sí, confirmar depósito')"
+                                                class="w-full inline-flex items-center justify-center px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-md text-xs font-semibold uppercase tracking-wide transition">
+                                                <i class="fas fa-money-check-dollar mr-2"></i> Confirmar depósito
                                             </button>
                                         </form>
                                     @elseif ($pedido->pagado_por !== null && $pedido->estado !== 'entregado')

@@ -241,7 +241,7 @@
 
                 <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-4">
                     <div>
-                        <div class="text-sm font-semibold text-amber-800">Por cobrar (contra entrega en camino)</div>
+                        <div class="text-sm font-semibold text-amber-800">Por cobrar (en camino o pendiente de depósito)</div>
                         <div class="text-xs text-amber-700">
                             Pedidos confirmados, en proceso o enviados que todavía no se cobran. No están sumados en las ventas de arriba;
                             entran cuando se entregan o se marcan como pagados.
