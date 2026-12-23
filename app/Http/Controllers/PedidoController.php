@@ -52,6 +52,8 @@ class PedidoController extends Controller
             $query->where('forma_pago', 'pagado');
         } elseif ($pago === 'contra_entrega') {
             $query->where('forma_pago', 'contra_entrega');
+        } elseif ($pago === 'deposito') {
+            $query->porDepositar();
         } elseif ($pago === 'por_cobrar') {
             $query->porCobrar();
         } elseif ($pago === 'reembolsado') {
@@ -246,7 +248,20 @@ class PedidoController extends Controller
     public function show($id)
     {
         $pedido = Pedido::with('detalles.producto', 'departamento', 'municipio')->findOrFail($id);
+        $pedido->marcarVisto(); // abrirlo le quita la marca de "nuevo"
         return view('pedidos.show', compact('pedido'));
+    }
+
+    /** Lo consulta el panel cada pocos segundos para la campana y el aviso sonoro. */
+    public function novedades(Request $request)
+    {
+        $web = fn () => Pedido::where('canal', 'web')->where('estado', '!=', 'cancelado');
+
+        return response()->json([
+            'pendientes' => Pedido::where('estado', 'pendiente')->count(),
+            'ultimo' => (int) Pedido::where('canal', 'web')->max('id'),
+            'nuevos' => $request->filled('desde') ? $web()->where('id', '>', (int) $request->query('desde'))->count() : 0,
+        ]);
     }
 
     /**
@@ -323,11 +338,6 @@ class PedidoController extends Controller
                 $pedido->forma_pago = 'contra_entrega';
             }
 
-            // Al entregar, el repartidor cobra: el pedido contra entrega queda pagado
-            if ($nuevoEstado === 'entregado' && $pedido->pagado_en === null) {
-                $pedido->pagado_en = now();
-                $pedido->pagado_por = auth()->id();
-            }
             $pedido->save();
 
             DB::commit();
@@ -345,10 +355,20 @@ class PedidoController extends Controller
      */
     public function actualizarPago(Request $request, Pedido $pedido)
     {
-        $request->validate(['accion' => 'required|in:pagar,deshacer']);
+        $request->validate(['accion' => 'required|in:pagar,depositar,deshacer']);
 
         if ($pedido->estado === 'cancelado') {
             return back()->with('error', 'Un pedido cancelado no se puede cobrar.');
+        }
+
+        // La paquetería deposita unos días después de entregar: aquí se confirma que el dinero ya llegó
+        if ($request->accion === 'depositar') {
+            if (!$pedido->pendienteDeposito()) {
+                return back()->with('error', 'Este pedido no está pendiente de depósito.');
+            }
+            $pedido->marcarPagado(auth()->id());
+
+            return back()->with('success', 'Depósito confirmado: el pedido ' . $pedido->numero_pedido . ' ya cuenta como cobrado.');
         }
 
         if ($request->accion === 'pagar') {
@@ -360,17 +380,12 @@ class PedidoController extends Controller
                 return back()->with('error', 'Confirma el pedido antes de marcarlo como pagado.');
             }
             // Si se marca antes de entregarlo, el cliente ya pagó: queda como "Pagado".
-            // Solo si ya fue entregado se considera cobro contra entrega.
-            if ($pedido->estado !== 'entregado') {
-                $pedido->forma_pago = 'pagado';
-            }
+            $pedido->forma_pago = 'pagado';
             $pedido->pagado_en = now();
             $pedido->pagado_por = auth()->id();
             $pedido->save();
 
-            return back()->with('success', $pedido->forma_pago === 'pagado'
-                ? 'Pedido marcado como pagado.'
-                : 'Cobro contra entrega registrado.');
+            return back()->with('success', 'Pedido marcado como pagado.');
         }
 
         // Deshacer: solo pagos registrados por un usuario (los pedidos antiguos no se tocan)

@@ -99,7 +99,8 @@ Route::middleware(['auth', 'role:superadmin|venta'])->group(function () {
 
         // Pedidos Online (Order Management)
         // Registrar pedidos que llegan por redes sociales (va antes del resource para que "crear" no se tome como un id)
-        Route::get('pedidos/crear', [App\Http\Controllers\PedidoController::class, 'create'])->name('pedidos.create');
+        Route::get('pedidos/novedades', [App\Http\Controllers\PedidoController::class, 'novedades'])->name('pedidos.novedades');
+    Route::get('pedidos/crear', [App\Http\Controllers\PedidoController::class, 'create'])->name('pedidos.create');
         Route::post('pedidos', [App\Http\Controllers\PedidoController::class, 'store'])->name('pedidos.store');
         Route::resource('pedidos', App\Http\Controllers\PedidoController::class)->only(['index', 'show']);
         Route::patch('pedidos/{id}/status', [App\Http\Controllers\PedidoController::class, 'updateStatus'])->name('pedidos.updateStatus');

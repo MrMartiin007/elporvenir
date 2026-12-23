@@ -27,6 +27,7 @@ class Pedido extends Model
         'pagado_en',
         'pagado_por',
         'reembolsado_en',
+        'visto_en',
     ];
 
     /** Canales de venta. 'web' es la tienda en línea; los demás se cargan a mano desde el panel. */
@@ -86,6 +87,17 @@ class Pedido extends Model
             ->whereNotIn('estado', ['cancelado', 'pendiente']);
     }
 
+    /** Contra entrega ya entregado cuyo dinero todavía no deposita la paquetería. */
+    public function scopePorDepositar($query)
+    {
+        return $query->where('forma_pago', 'contra_entrega')->whereNull('pagado_en')->where('estado', 'entregado');
+    }
+
+    public function pendienteDeposito(): bool
+    {
+        return $this->forma_pago === 'contra_entrega' && $this->pagado_en === null && $this->estado === 'entregado';
+    }
+
     /** Registra el cobro (si aún no estaba registrado). */
     public function marcarPagado(?int $usuarioId = null): void
     {
@@ -96,7 +108,30 @@ class Pedido extends Model
         }
     }
 
+    /** Los pedidos que carga el personal ya se conocen: solo los de la web llegan como "nuevos". */
+    protected static function booted(): void
+    {
+        static::creating(function (Pedido $pedido) {
+            if (!$pedido->esWeb()) {
+                $pedido->visto_en = now();
+            }
+        });
+    }
+
+    public function esNuevo(): bool
+    {
+        return $this->esWeb() && $this->visto_en === null && $this->estado !== 'cancelado';
+    }
+
+    public function marcarVisto(): void
+    {
+        if ($this->visto_en === null) {
+            $this->forceFill(['visto_en' => now()])->save();
+        }
+    }
+
     protected $casts = [
+        'visto_en' => 'datetime',
         'pagado_en' => 'datetime',
         'reembolsado_en' => 'datetime',
         'subtotal' => 'decimal:2',
