@@ -223,7 +223,7 @@
                 </div>
 
                 @if($productos->count() > 0)
-                    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 g-md-4">
+                    <div class="row row-cols-2 row-cols-md-3 row-cols-xxl-4 g-3 g-md-4">
                         @foreach($productos as $producto)
                             <div class="col">
                                 <div class="card card-product" itemscope itemtype="https://schema.org/Product">
@@ -231,7 +231,7 @@
                                     <meta itemprop="name" content="{{ $producto->detalle_producto }}">
                                     <meta itemprop="brand" content="{{ $producto->marca->nombre_marca ?? 'El Porvenir' }}">
                                     @if($producto->ultimaEntrada && $producto->ultimaEntrada->precio_venta)
-                                        <meta itemprop="price" content="{{ $producto->ultimaEntrada->precio_venta }}">
+                                        <meta itemprop="price" content="{{ $producto->precio_actual }}">
                                         <meta itemprop="priceCurrency" content="GTQ">
                                     @endif
                                     <meta itemprop="description" content="{{ $producto->detalle_producto }} de {{ $producto->marca->nombre_marca ?? 'El Porvenir' }}">
@@ -262,7 +262,7 @@
                                         @endif
                                         @if($producto->oferta)
                                             <span class="position-absolute top-0 start-0 badge bg-danger text-white m-2"
-                                                style="font-size: 0.8rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">🌟 OFERTA</span>
+                                                style="font-size: 0.8rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">{{ $producto->descuento ? '-' . $producto->descuento . '% OFERTA' : '🌟 OFERTA' }}</span>
                                         @endif
                                         @if((int)$producto->stock === 0)
                                             <span class="position-absolute top-0 end-0 badge bg-danger text-white m-2"
@@ -283,11 +283,12 @@
                                                     <span class="product-price" itemprop="offers" itemscope
                                                         itemtype="https://schema.org/Offer">
                                                         <meta itemprop="price"
-                                                            content="{{ $producto->ultimaEntrada->precio_venta }}">
+                                                            content="{{ $producto->precio_actual }}">
                                                         <meta itemprop="priceCurrency" content="GTQ">
                                                         <link itemprop="availability" href="https://schema.org/{{ $producto->stock > 0 ? 'InStock' : 'OutOfStock' }}">
                                                         <meta itemprop="url" content="{{ route('producto.show', ['hash' => $producto->hash_id, 'slug' => $producto->slug]) }}">
-                                                        Q. {{ number_format($producto->ultimaEntrada->precio_venta, 2) }}
+                                                        Q. {{ number_format((float) $producto->precio_actual, 2) }}
+                                                        @if($producto->descuento)<del class="precio-antes">Q. {{ number_format((float) $producto->precio_normal, 2) }}</del>@endif
                                                     </span>
                                                 @else
                                                     <span class="text-muted small">Precio no disponible</span>
@@ -362,7 +363,7 @@
                     <ul class="list-unstyled">
                         <li><a href="/" class="text-decoration-none text-muted">Inicio</a></li>
                         <li><a href="{{ route('tienda.marcas') }}" class="text-decoration-none text-muted">Marcas</a></li>
-                        <li><a href="#" class="text-decoration-none text-muted">Contacto</a></li>
+                        <li><a href="{{ route('contact') }}" class="text-decoration-none text-muted">Contacto</a></li>
                     </ul>
                 </div>
                 <div class="col-md-4 mb-4 text-md-end">
@@ -372,6 +373,7 @@
                 </div>
             </div>
         </div>
+        @include('partials.enlaces-legales')
     </footer>
 
     <!-- Bootstrap JS -->

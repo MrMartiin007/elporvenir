@@ -38,9 +38,14 @@ class ProductoRequest extends FormRequest
             'codigos_extra' => ['nullable', 'array', 'max:20'],
             'codigos_extra.*' => ['nullable', 'string', 'max:100', new CodigoDisponible($ignorar)],
             'detalle_producto' => 'required|string',
-            'foto_producto' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'descripcion' => 'nullable|string|max:10000',
+            'fotos' => 'nullable|array|max:5',
+            'fotos.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:4096',
+            'fotos_orden' => 'nullable|array|max:5',
+            'fotos_orden.*' => 'string|max:255',
             'marcas_id' => 'required|exists:marcas,id',
             'oferta' => 'nullable|boolean',
+            'descuento_oferta' => 'nullable|integer|min:1|max:90',
         ];
     }
 

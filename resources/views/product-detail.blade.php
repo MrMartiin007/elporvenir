@@ -5,7 +5,7 @@
     {{-- SEO Meta Tags - Dinámicos para cada producto --}}
     <x-seo-meta
         title="{{ $producto->detalle_producto }} - {{ $producto->marca->nombre_marca ?? 'El Porvenir' }} | El Porvenir Puerto Barrios"
-        description="Compra {{ $producto->detalle_producto }} de {{ $producto->marca->nombre_marca ?? 'las mejores marcas' }} en El Porvenir, Puerto Barrios, Guatemala. {{ $producto->ultimaEntrada ? 'Precio: Q. ' . number_format($producto->ultimaEntrada->precio_venta, 2) : '' }} ¡Envío a toda Guatemala!"
+        description="Compra {{ $producto->detalle_producto }} de {{ $producto->marca->nombre_marca ?? 'las mejores marcas' }} en El Porvenir, Puerto Barrios, Guatemala. {{ $producto->ultimaEntrada ? 'Precio: Q. ' . number_format((float) $producto->precio_actual, 2) : '' }} ¡Envío a toda Guatemala!"
         keywords="{{ $producto->detalle_producto }}, {{ $producto->marca->nombre_marca ?? '' }}, cosméticos, belleza, Puerto Barrios, Guatemala"
         :image="$producto->foto_producto ? asset('storage/' . $producto->foto_producto) : asset('logo.jpg')"
         url="{{ route('producto.show', ['hash' => $producto->hash_id, 'slug' => $producto->slug]) }}" type="product" />
@@ -34,7 +34,7 @@
             '@type' => 'Product',
             'name' => $producto->detalle_producto,
             'image' => [$producto->imagen_url ?? asset('logo.jpg')],
-            'description' => $producto->detalle_producto
+            'description' => $producto->descripcion ? \Illuminate\Support\Str::limit($producto->descripcion, 500) : $producto->detalle_producto
                 . ($nombreMarca ? ' de ' . $nombreMarca : '')
                 . '. Disponible en El Porvenir Beauty Center, Puerto Barrios, con envío a toda Guatemala.',
             'sku' => $producto->codigo_producto,
@@ -94,28 +94,53 @@
     <!-- Content -->
     <div class="container mt-4 mb-5">
 
-        <!-- Breadcrumb -->
-        <nav aria-label="breadcrumb" class="mb-4">
-            <ol class="breadcrumb breadcrumb-custom">
-                <li class="breadcrumb-item"><a href="{{ route('home') }}"><i class="fas fa-home"></i> Inicio</a></li>
-                @if($producto->marca)
-                    <li class="breadcrumb-item">
-                        <a
-                            href="{{ $producto->marca->url() }}">{{ $producto->marca->nombre_marca }}</a>
-                    </li>
-                @endif
-                <li class="breadcrumb-item active" aria-current="page">{{ $producto->detalle_producto }}</li>
-            </ol>
-        </nav>
-
         <!-- Product Detail -->
         <div class="product-layout">
             {{-- Image --}}
             <div class="product-img-section">
+                @if($producto->descuento)<span class="badge-descuento">-{{ $producto->descuento }}%</span>@endif
                 @if($producto->foto_producto)
-                    <x-product-img :path="$producto->foto_producto"
-                        :alt="$producto->detalle_producto . ' - ' . ($producto->marca->nombre_marca ?? '') . ' - El Porvenir Beauty Center'"
-                        sizes="(max-width: 768px) 90vw, 500px" loading="eager" fetchpriority="high" />
+                    @php
+                        $fotos = $producto->rutasDeFotos();
+                        $altFoto = $producto->detalle_producto . ' - ' . ($producto->marca->nombre_marca ?? '') . ' - El Porvenir Beauty Center';
+                    @endphp
+                    <div class="galeria-producto">
+                        <div class="galeria-principal">
+                            @foreach($fotos as $i => $ruta)
+                                <div class="galeria-vista {{ $i ? 'd-none' : '' }}">
+                                    <x-product-img :path="$ruta" :alt="$altFoto" sizes="(max-width: 768px) 90vw, 500px"
+                                        :loading="$i ? 'lazy' : 'eager'" />
+                                </div>
+                            @endforeach
+                        </div>
+                        @if(count($fotos) > 1)
+                            <div class="galeria-miniaturas">
+                                @foreach($fotos as $i => $ruta)
+                                    <button type="button" class="{{ $i ? '' : 'activa' }}" data-foto="{{ $i }}" aria-label="Ver foto {{ $i + 1 }}">
+                                        <img src="{{ \App\Services\ImageVariants::url($ruta, 400) }}" alt="" loading="lazy">
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                    <style>
+                        .galeria-producto { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .75rem; }
+                        .galeria-principal, .galeria-vista { width: 100%; display: flex; justify-content: center; }
+                        .galeria-vista.d-none { display: none !important; }
+                        .galeria-miniaturas { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; padding-bottom: .5rem; }
+                        .galeria-miniaturas button { width: 68px; height: 68px; padding: 3px; background: #fff; border: 2px solid #ecdfe5; border-radius: 10px; }
+                        .galeria-miniaturas button.activa { border-color: var(--bs-primary-dark); }
+                        .galeria-miniaturas button img { width: 100% !important; height: 100% !important; max-height: none !important; object-fit: contain; padding: 0 !important; }
+                    </style>
+                    <script>
+                        document.querySelectorAll('.galeria-miniaturas button').forEach(function (boton) {
+                            boton.addEventListener('click', function () {
+                                var n = Number(boton.dataset.foto);
+                                document.querySelectorAll('.galeria-vista').forEach(function (v, i) { v.classList.toggle('d-none', i !== n); });
+                                document.querySelectorAll('.galeria-miniaturas button').forEach(function (b, i) { b.classList.toggle('activa', i === n); });
+                            });
+                        });
+                    </script>
                 @else
                     <div class="text-muted text-center">
                         <i class="fas fa-image fa-5x mb-3"></i>
@@ -126,24 +151,26 @@
 
             {{-- Info --}}
             <div class="product-info-content">
-                @if($producto->marca)
-                    <a href="{{ $producto->marca->url() }}"
-                        class="product-brand text-decoration-none d-block">
-                        {{ $producto->marca->nombre_marca }}
-                    </a>
-                @endif
-
                 @if($producto->oferta)
                     <span class="badge bg-danger text-white mb-2 py-1 px-3 mt-1"
-                        style="font-size: 0.85rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-radius: 50px;">🌟 OFERTA
-                        DESTACADA</span>
+                        style="font-size: 0.85rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-radius: 50px;">{{ $producto->descuento ? '-' . $producto->descuento . '% DE DESCUENTO' : '🌟 OFERTA DESTACADA' }}</span>
                 @endif
 
                 <h1 class="product-title">{{ $producto->detalle_producto }}</h1>
 
+                {{-- Marca: logo arriba y nombre debajo, justo antes del precio --}}
+                @if($producto->marca)
+                    <a href="{{ $producto->marca->url() }}"
+                        class="product-brand text-decoration-none d-flex flex-column align-items-center text-center gap-2" style="width: fit-content; min-width: 84px;">
+                        <x-marca-logo :marca="$producto->marca" :tam="84" />
+                        <span>{{ $producto->marca->nombre_marca }}</span>
+                    </a>
+                @endif
+
                 @if($producto->ultimaEntrada && $producto->ultimaEntrada->precio_venta)
                     <div class="product-price">
-                        Q. {{ number_format($producto->ultimaEntrada->precio_venta, 2) }}
+                        @if($producto->descuento)<del class="precio-antes">Q. {{ number_format((float) $producto->precio_normal, 2) }}</del>@endif
+                        Q. {{ number_format((float) $producto->precio_actual, 2) }}
                     </div>
                 @else
                     <div class="product-price text-muted" style="font-size: 1.2rem;">
@@ -169,6 +196,40 @@
                 @endif
 
                 <div class="divider"></div>
+
+                {{-- Cantidad (PC y celular): se copia a los dos formularios de "Añadir al carrito" --}}
+                @if($stockActual > 0 && $producto->ultimaEntrada && $producto->ultimaEntrada->precio_venta)
+                    <div class="compra-cantidad">
+                        <p class="compra-disponibles">{{ $stockActual }} {{ $stockActual === 1 ? 'disponible' : 'disponibles' }}</p>
+                        <div class="compra-fila">
+                            <label for="cantidad-compra">Cantidad</label>
+                            <button type="button" class="compra-paso" data-paso="-1" aria-label="Quitar uno">&minus;</button>
+                            <input type="number" id="cantidad-compra" value="1" min="1" max="{{ $stockActual }}" inputmode="numeric">
+                            <button type="button" class="compra-paso" data-paso="1" aria-label="Agregar uno">+</button>
+                        </div>
+                    </div>
+                @endif
+
+                <style>
+                    /* Logo de la marca en cuadrito junto a su nombre */
+                    .product-brand .marca-logo, .product-brand .marca-logo img { border-radius: 10px; }
+                    /* El espaciado entre letras añade un hueco al final que descentra el nombre */
+                    .product-brand > span:last-child { padding-left: .12em; margin: 0; }
+                    .product-brand .marca-logo { flex: 0 0 auto; border: 1px solid #ecdfe5; }
+                    .compra-disponibles { color: #8a8a8a; font-size: .9rem; margin-bottom: 1rem; }
+                    .compra-fila { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+                    .compra-fila label { margin-right: .25rem; }
+                    .compra-paso, .compra-fila input { width: 48px; height: 46px; border: 0; border-radius: 4px; text-align: center; }
+                    .compra-paso { background: color-mix(in srgb, var(--bs-primary-dark) 78%, #000); color: #fff; font-size: 1.5rem; line-height: 1; }
+                    .compra-paso:disabled { opacity: .35; }
+                    .compra-fila input { background: #f3f3f3; font-weight: 600; -moz-appearance: textfield; }
+                    .compra-fila input::-webkit-outer-spin-button, .compra-fila input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+                    .desktop-actions .btn-whatsapp-product { max-width: 290px; border-radius: 4px !important; }
+                    .desktop-actions form .btn.btn-add-cart {
+                        max-width: 290px; border-radius: 4px !important; text-transform: uppercase;
+                        letter-spacing: .18em; font-size: .8rem !important; padding: .95rem 1rem !important;
+                    }
+                </style>
 
                 {{-- Actions (desktop only) --}}
                 <div class="d-flex flex-column gap-3 desktop-actions">
@@ -201,25 +262,14 @@
                     </a>
                 </div>
 
-                <div class="divider"></div>
-
-                <!-- Extra Info -->
-                <div class="text-muted small extra-info">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="fas fa-shipping-fast me-2" style="color: var(--bs-primary-dark);"></i>
-                        Envío a toda Guatemala
-                    </div>
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="fas fa-shield-alt me-2" style="color: var(--bs-primary-dark);"></i>
-                        Productos 100% originales
-                    </div>
-                    <div class="d-flex align-items-center">
-                        <i class="fas fa-store me-2" style="color: var(--bs-primary-dark);"></i>
-                        Disponible en tienda física — Puerto Barrios
-                    </div>
-                </div>
             </div>
         </div>
+        @if($producto->descripcion)
+            <div class="bg-white rounded-3 shadow-sm p-3 p-md-4 mt-4">
+                <h2 class="h5 fw-bold mb-3">Descripción</h2>
+                <div style="white-space: pre-line; line-height: 1.7; color: #444; overflow-wrap: anywhere;">{{ $producto->descripcion }}</div>
+            </div>
+        @endif
 
         <!-- Productos recomendados: carrusel que avanza solo -->
         @if($relacionados->count() > 0)
@@ -264,12 +314,13 @@
                 </div>
             </div>
         </div>
+        @include('partials.enlaces-legales')
     </footer>
 
     {{-- Mobile Sticky Action Bar --}}
     <div class="mobile-action-bar">
         @if($producto->ultimaEntrada && $producto->ultimaEntrada->precio_venta)
-            <span class="mobile-price">Q. {{ number_format($producto->ultimaEntrada->precio_venta, 2) }}</span>
+            <span class="mobile-price">@if($producto->descuento)<del class="precio-antes d-block">Q. {{ number_format((float) $producto->precio_normal, 2) }}</del>@endif Q. {{ number_format((float) $producto->precio_actual, 2) }}</span>
             @if($stockActual === 0)
                 {{-- Sin stock: botón deshabilitado --}}
                 <button type="button" class="btn-add-cart-mobile w-100" disabled
@@ -301,6 +352,30 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     @include('partials.cart-ajax')
     @include('partials.filas-productos-js')
+    <script>
+        (function () {
+            var campo = document.getElementById('cantidad-compra');
+            if (!campo) return;
+            var botones = document.querySelectorAll('.compra-paso');
+            var max = parseInt(campo.max, 10);
+
+            function fijar(valor) {
+                var n = Math.min(max, Math.max(1, parseInt(valor, 10) || 1));
+                campo.value = n;
+                // Solo los formularios de este producto (no los de los recomendados)
+                document.querySelectorAll('.desktop-actions input[name="cantidad"], .mobile-action-bar input[name="cantidad"]')
+                    .forEach(function (oculto) { oculto.value = n; });
+                botones[0].disabled = n <= 1;
+                botones[1].disabled = n >= max;
+            }
+
+            botones.forEach(function (b) {
+                b.addEventListener('click', function () { fijar(parseInt(campo.value, 10) + parseInt(b.dataset.paso, 10)); });
+            });
+            campo.addEventListener('change', function () { fijar(campo.value); });
+            fijar(campo.value);
+        })();
+    </script>
 </body>
 
 </html>

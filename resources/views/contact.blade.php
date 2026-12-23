@@ -322,7 +322,7 @@
                     <h5>Enlaces Rápidos</h5>
                     <ul class="list-unstyled">
                         <li><a href="{{ route('home') }}" class="text-decoration-none text-muted">Inicio</a></li>
-                        <li><a href="#" class="text-decoration-none text-muted">Marcas</a></li>
+                        <li><a href="{{ route('tienda.marcas') }}" class="text-decoration-none text-muted">Marcas</a></li>
                         <li><a href="{{ route('contact') }}" class="text-decoration-none text-muted">Contacto</a></li>
                     </ul>
                 </div>
@@ -333,6 +333,7 @@
                 </div>
             </div>
         </div>
+        @include('partials.enlaces-legales')
     </footer>
 
     <!-- Bootstrap JS -->

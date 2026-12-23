@@ -187,7 +187,7 @@ class CheckoutController extends Controller
         $actualizado = [];
         foreach ($carrito as $id => $item) {
             $producto = $productos->get($id);
-            $precio = $producto?->ultimaEntrada?->precio_venta;
+            $precio = $producto?->precio_actual;
 
             if (!$producto || !$precio || (int) $producto->stock <= 0) {
                 continue;

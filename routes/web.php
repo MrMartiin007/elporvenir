@@ -47,6 +47,8 @@ Route::get('/marca/{id}-{slug?}', [App\Http\Controllers\ShopController::class, '
     ->where('id', '[0-9]+')
     ->name('marca.show');
 Route::get('/contacto',[App\Http\Controllers\ShopController::class, 'contact'])->name('contact');
+Route::view('/terminos-y-condiciones', 'legal.terminos')->name('legal.terminos');
+Route::view('/politica-de-devoluciones-y-cambios', 'legal.devoluciones')->name('legal.devoluciones');
 
 // Rutas del carrito/shop (públicas - no requieren autenticación)
 Route::prefix('cart')->name('cart.')->group(function () {
@@ -76,6 +78,7 @@ Route::get('/dashboard', function () {
 Route::middleware(['auth', 'role:superadmin|venta'])->group(function () {
     Route::prefix('admin')->group(function () {
         Route::resource('productos', ProductoController::class);
+        Route::post('/producto/generar-descripcion', [ProductoController::class, 'generarDescripcion'])->middleware('throttle:15,1')->name('productos.descripcion');
         Route::resource('marcas', MarcaController::class);
         Route::resource('entradas', EntradaController::class);
         Route::resource('ventas', VentaController::class);

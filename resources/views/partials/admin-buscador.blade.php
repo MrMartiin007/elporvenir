@@ -16,6 +16,9 @@
 @endphp
 <form method="GET" action="{{ $accion }}" role="search" class="adm-bus {{ $grande ? 'adm-bus--grande' : '' }}" data-adm-buscador
     data-url="{{ route('productos.sugerencias') }}" data-ir="{{ $accion }}" autocomplete="off">
+    @foreach($extras ?? [] as $campo => $dato)
+        @if(filled($dato))<input type="hidden" name="{{ $campo }}" value="{{ $dato }}">@endif
+    @endforeach
     <div class="input-group {{ $grande ? 'input-group-lg' : '' }}">
         <span class="input-group-text bg-white" style="border-color: #d63384;">
             <i class="fas {{ $grande ? 'fa-barcode' : 'fa-search' }}" style="color: #d63384;" aria-hidden="true"></i>

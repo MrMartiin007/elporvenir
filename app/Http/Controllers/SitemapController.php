@@ -38,6 +38,8 @@ class SitemapController extends Controller
 
         // Contacto: sin fecha (no cambia con el catálogo; una fecha falsa le resta confianza al sitemap)
         $sitemap .= $this->addUrl('https://elporvenir.com.gt/contacto');
+        $sitemap .= $this->addUrl('https://elporvenir.com.gt/terminos-y-condiciones');
+        $sitemap .= $this->addUrl('https://elporvenir.com.gt/politica-de-devoluciones-y-cambios');
 
         // Una página por cada marca con productos
         $marcas = Marca::has('productos')->withMax('productos', 'updated_at')->get();

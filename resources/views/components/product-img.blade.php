@@ -21,6 +21,7 @@
         <img src="{{ asset('storage/' . $path) }}" alt="{{ $alt }}"
             @if($width) width="{{ $width }}" @endif
             @if($height) height="{{ $height }}" @endif
-            {{ $attributes }}>
+            {{ $attributes }}
+            onerror="var c=this.closest('.card-img-wrapper,.card-mini-img'); if(c){c.classList.add('loaded','sin-foto'); this.closest('picture').style.display='none';}">
     </picture>
 @endif

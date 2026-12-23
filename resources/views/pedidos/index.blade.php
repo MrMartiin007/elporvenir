@@ -6,10 +6,13 @@
     </x-slot>
 
     <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+        <div class="mx-auto sm:px-6 lg:px-8" style="max-width: 1600px;">
 
             {{-- Pestañas por canal de venta: Web por defecto, luego redes sociales --}}
-            @php $info = \App\Models\Pedido::CANALES[$canal]; @endphp
+            @php
+                $enCancelados = $canal === 'cancelados';
+                $info = \App\Models\Pedido::CANALES[$canal] ?? null;
+            @endphp
             <style>
                 .canal-tabs { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-bottom: 1rem; }
                 .canal-tabs::-webkit-scrollbar { display: none; }
@@ -22,6 +25,11 @@
                 .canal-tab.activa { background: var(--c); border-color: var(--c); color: #fff; box-shadow: 0 4px 10px -3px var(--c); }
                 .canal-tab .cuenta { background: #dc3545; color: #fff; border-radius: 999px; font-size: .68rem; padding: 1px 7px; line-height: 1.5; }
                 .canal-tab.activa .cuenta { background: #fff; color: #111; }
+                /* La columna de acciones queda siempre visible, aunque la pantalla sea angosta */
+                @media (min-width: 768px) {
+                    td.col-acciones, th.col-acciones { position: sticky; right: 0; background: #fff; box-shadow: -8px 0 10px -10px rgba(0, 0, 0, .25); }
+                    th.col-acciones { background: #f9fafb; }
+                }
             </style>
             <div class="canal-tabs" role="tablist">
                 @foreach(\App\Models\Pedido::CANALES as $clave => $c)
@@ -34,9 +42,17 @@
                         @endif
                     </a>
                 @endforeach
+                <a href="{{ route('pedidos.index', ['canal' => 'cancelados']) }}" role="tab"
+                    class="canal-tab {{ $enCancelados ? 'activa' : '' }}" style="--c: #dc3545;"
+                    @if($enCancelados) aria-selected="true" @endif>
+                    <i class="fas fa-ban"></i> Cancelados
+                    @if($totalCancelados > 0)
+                        <span class="cuenta" style="background: #8a7b83; color: #fff;" title="Pedidos cancelados">{{ $totalCancelados }}</span>
+                    @endif
+                </a>
             </div>
 
-            @if($canal !== 'web')
+            @if(!$enCancelados && $canal !== 'web')
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 bg-white shadow-sm rounded-lg" style="border-left: 4px solid {{ $info['color'] }};">
                     <div class="text-sm text-gray-600">
                         <i class="{{ $info['icono'] }} mr-1" style="color: {{ $info['color'] }};"></i>
@@ -47,6 +63,18 @@
                     </a>
                 </div>
             @endif
+            {{-- En Cancelados solo interesa lo que hay que devolver --}}
+            @if($enCancelados)
+            <div class="bg-white shadow-sm sm:rounded-lg p-4 mb-4 flex items-center gap-3" style="border-left: 4px solid #7e22ce;">
+                <i class="fas fa-rotate-left text-purple-700 text-xl"></i>
+                <div>
+                    <div class="text-xs uppercase tracking-wide text-gray-500 font-semibold">Reembolsado (ya estaban pagados)</div>
+                    <div class="text-lg font-bold text-gray-900">Q. {{ number_format($resumen['reembolsado'], 2) }}
+                        <span class="text-xs font-normal text-gray-500">· {{ $resumen['cant_reembolsado'] }} {{ $resumen['cant_reembolsado'] === 1 ? 'pedido' : 'pedidos' }}</span>
+                    </div>
+                </div>
+            </div>
+            @else
             {{-- Dinero según los filtros activos (los cancelados no suman) --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                 <div class="bg-white shadow-sm sm:rounded-lg p-4 flex items-center gap-3" style="border-left: 4px solid #198754;">
@@ -67,11 +95,14 @@
                 </div>
             </div>
 
+            @endif
+
             {{-- Filtros y Búsqueda --}}
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
                 <div class="p-6 bg-white border-b border-gray-200">
                     <form method="GET" action="{{ route('pedidos.index') }}" class="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4 sm:items-end">
                         <input type="hidden" name="canal" value="{{ $canal }}">
+                        @unless($enCancelados)
                         <div class="w-full sm:w-auto">
                             <label for="estado" class="block text-sm font-medium text-gray-700">Estado</label>
                             <select name="estado" id="estado" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
@@ -81,9 +112,9 @@
                                 <option value="en_proceso" {{ request('estado') == 'en_proceso' ? 'selected' : '' }}>En proceso</option>
                                 <option value="enviado" {{ request('estado') == 'enviado' ? 'selected' : '' }}>Enviado</option>
                                 <option value="entregado" {{ request('estado') == 'entregado' ? 'selected' : '' }}>Entregado</option>
-                                <option value="cancelado" {{ request('estado') == 'cancelado' ? 'selected' : '' }}>Cancelado</option>
                             </select>
                         </div>
+                        @endunless
                         <div class="w-full sm:w-auto">
                             <label for="pago" class="block text-sm font-medium text-gray-700">Pago</label>
                             <select name="pago" id="pago" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
@@ -137,7 +168,7 @@
                                 <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Total
                                 </th>
-                                <th scope="col" class="pl-4 pr-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th scope="col" class="col-acciones pl-4 pr-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Acciones
                                 </th>
                             </tr>
@@ -147,6 +178,11 @@
                             <tr>
                                 <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                                     {{ $pedido->numero_pedido }}
+                                    @if($pedido->datosEnvio?->numero_guia)
+                                        <div class="mt-1 text-xs font-normal text-gray-500" title="Número de guía del envío">
+                                            <i class="fas fa-truck mr-1"></i>Envío: <span class="font-mono font-semibold text-gray-700">{{ $pedido->datosEnvio->numero_guia }}</span>
+                                        </div>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">
                                     {{ $pedido->created_at->format('d/m/Y H:i') }}
@@ -173,20 +209,38 @@
                                 </td>
                                 <td class="px-4 py-4 whitespace-nowrap">
                                     @include('pedidos.partials.pago-badge', ['pedido' => $pedido])
+                                    @if($enCancelados)
+                                        <div class="mt-1 text-xs text-gray-500" title="Canal por el que llegó">
+                                            <i class="{{ $pedido->canal_info['icono'] }} mr-1" style="color: {{ $pedido->canal_info['color'] }};"></i>{{ $pedido->canal_info['nombre'] }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">
                                     Q. {{ number_format($pedido->total, 2) }}
                                 </td>
-                                <td class="pl-4 pr-6 py-4 whitespace-nowrap text-center text-sm font-medium">
+                                <td class="col-acciones pl-4 pr-6 py-4 whitespace-nowrap text-center text-sm font-medium">
                                     <a href="{{ route('pedidos.show', $pedido->id) }}" class="text-indigo-600 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-3 py-1 rounded-md transition duration-150 ease-in-out">
                                         <i class="fas fa-eye mr-1"></i> Ver
                                     </a>
+                                    {{-- Rastreo en Cargo Expreso con la guía del pedido --}}
+                                    @if($pedido->datosEnvio?->numero_guia)
+                                        <a href="https://cargoexpreso.com/tracking/?guia={{ rawurlencode(trim($pedido->datosEnvio->numero_guia)) }}#resultado"
+                                            target="_blank" rel="noopener noreferrer"
+                                            class="inline-block ml-1 px-3 py-1 rounded-md bg-green-50 hover:bg-green-100 text-green-700 hover:text-green-900 transition duration-150 ease-in-out"
+                                            title="Rastrear envío {{ $pedido->datosEnvio->numero_guia }}" aria-label="Rastrear envío">
+                                            <i class="fas fa-truck"></i>
+                                        </a>
+                                    @else
+                                        <span class="inline-block ml-1 px-3 py-1 rounded-md bg-gray-50 text-gray-300 cursor-not-allowed" title="Sin número de guía todavía">
+                                            <i class="fas fa-truck"></i>
+                                        </span>
+                                    @endif
                                 </td>
                             </tr>
                             @empty
                             <tr>
                                 <td colspan="7" class="px-4 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
-                                    No se encontraron pedidos{{ $canal !== 'web' ? ' de ' . $info['nombre'] : '' }}.
+                                    No se encontraron pedidos{{ $enCancelados ? ' cancelados' : ($canal !== 'web' ? ' de ' . $info['nombre'] : '') }}.
                                 </td>
                             </tr>
                             @endforelse

@@ -20,13 +20,20 @@ class PedidoController extends Controller
      */
     public function index(Request $request)
     {
-        // Pestaña activa: web por defecto; el resto son redes sociales
-        $canal = array_key_exists($request->query('canal'), Pedido::CANALES) ? $request->query('canal') : 'web';
+        // Pestaña activa: web por defecto, redes sociales, o "cancelados" (junta los de todos los canales)
+        $canal = $request->query('canal');
+        $enCancelados = $canal === 'cancelados';
+        if (!$enCancelados && !array_key_exists($canal, Pedido::CANALES)) {
+            $canal = 'web';
+        }
 
-        $query = Pedido::query()->where('canal', $canal);
+        // Los cancelados salen de la pestaña de su canal y se ven solo en "Cancelados"
+        $query = $enCancelados
+            ? Pedido::query()->where('estado', 'cancelado')
+            : Pedido::query()->where('canal', $canal)->where('estado', '!=', 'cancelado');
 
         // Filtro por estado
-        if ($request->filled('estado')) {
+        if (!$enCancelados && $request->filled('estado')) {
             $query->where('estado', $request->estado);
         }
 
@@ -56,9 +63,11 @@ class PedidoController extends Controller
             'cobrado' => (float) (clone $query)->cobrados()->sum('total'),
             'por_cobrar' => (float) (clone $query)->porCobrar()->sum('total'),
             'cant_por_cobrar' => (clone $query)->porCobrar()->count(),
+            'reembolsado' => (float) (clone $query)->whereNotNull('reembolsado_en')->sum('total'),
+            'cant_reembolsado' => (clone $query)->whereNotNull('reembolsado_en')->count(),
         ];
 
-        $pedidos = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
+        $pedidos = $query->with('datosEnvio')->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
 
         // Pedidos pendientes por canal (el numerito de cada pestaña)
         $pendientesPorCanal = Pedido::where('estado', 'pendiente')
@@ -66,7 +75,9 @@ class PedidoController extends Controller
             ->groupBy('canal')
             ->pluck('cuenta', 'canal');
 
-        return view('pedidos.index', compact('pedidos', 'canal', 'pendientesPorCanal', 'resumen'));
+        $totalCancelados = Pedido::where('estado', 'cancelado')->count();
+
+        return view('pedidos.index', compact('pedidos', 'canal', 'pendientesPorCanal', 'resumen', 'totalCancelados'));
     }
 
     /**
@@ -152,7 +163,7 @@ class PedidoController extends Controller
         $lineas = [];
         foreach ($cantidades as $id => $cantidad) {
             $producto = $productos->get($id);
-            $precio = (float) ($producto?->ultimaEntrada?->precio_venta ?? 0);
+            $precio = (float) ($producto?->precio_actual ?? 0);
 
             if (!$producto || $precio <= 0) {
                 $problemas[] = ($producto->detalle_producto ?? "Producto #$id") . ': no tiene precio de venta.';
@@ -411,7 +422,7 @@ class PedidoController extends Controller
             'nombre' => $prod->detalle_producto,
             'marca' => $prod->marca->nombre_marca ?? null,
             'stock' => (int) $prod->stock,
-            'precio' => (float) ($prod->ultimaEntrada->precio_venta ?? 0),
+            'precio' => (float) ($prod->precio_actual ?? 0),
             'imagen' => $prod->foto_producto ? asset('storage/' . $prod->foto_producto) : null,
         ];
     }
@@ -429,7 +440,7 @@ class PedidoController extends Controller
         $producto = Producto::with('ultimaEntrada')->findOrFail($request->producto_id);
 
         $cantidad = $request->input('cantidad', 1);
-        $precio = $producto->ultimaEntrada ? $producto->ultimaEntrada->precio_venta : 0;
+        $precio = (float) ($producto->precio_actual ?? 0);
 
         if ($precio <= 0) {
             return back()->with('error', 'El producto no tiene precio venta registrado.');
