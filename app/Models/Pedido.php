@@ -59,6 +59,14 @@ class Pedido extends Model
         'pagado' => 'Pagado',
     ];
 
+    /** Monto de los productos, sin el envío: es lo que se muestra en el listado y se suma en totales. */
+    public const SQL_SIN_ENVIO = 'GREATEST(total - IFNULL(envio, 0), 0)';
+
+    public function getTotalSinEnvioAttribute(): float
+    {
+        return max((float) $this->total - (float) $this->envio, 0);
+    }
+
     /** ¿Ya entró el dinero de este pedido? */
     public function estaPagado(): bool
     {
