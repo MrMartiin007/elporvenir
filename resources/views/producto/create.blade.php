@@ -22,37 +22,7 @@
                         @csrf
 
                         <div class="max-w-4xl w-full mx-auto sm:px-4 lg:px-6">
-                            <!-- Foto del producto - ocupa toda la línea -->
-                            <div class="mb-2">
-                                <x-input-label for="foto_producto" :value="__('Foto del Producto')" />
-                                <div id="drop-area" class="mt-1 border-2 border-dashed border-gray-300 rounded-lg p-1 
-                                    text-center cursor-pointer hover:bg-gray-50 transition duration-150 ease-in-out">
-                                    <div id="drop-content">
-                                        <svg class="mx-auto h-5 w-5 text-gray-400" fill="none" stroke="currentColor"
-                                            viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12">
-                                            </path>
-                                        </svg>
-                                        <p class="mt-1 text-sm text-gray-600">Arrastra y suelta la foto del producto</p>
-                                        <p class="mt-1 text-xs text-gray-500">o haz clic para seleccionar</p>
-                                        <input type="file" id="foto_producto" name="foto_producto" class="hidden"
-                                            accept="image/*" />
-                                    </div>
-
-                                    <div id="preview-container" class="mt-2 hidden">
-                                        <img id="foto_preview" src="#" alt="Vista previa"
-                                            class="mx-auto max-w-full h-auto rounded-lg" style="max-height: 120px;">
-                                        <p id="file-name" class="mt-1 text-sm text-gray-700 text-center"></p>
-
-                                        <button type="button" onclick="removePreview(event)"
-                                            class="mt-2 text-xs text-red-500 hover:text-red-700">
-                                            Eliminar
-                                        </button>
-                                    </div>
-                                </div>
-                                <x-input-error :messages="$errors->get('foto_producto')" class="mt-2" />
-                            </div>
+                            @include('producto._fotos')
 
                             <!-- Inputs agrupados en 2 líneas de 3 elementos cada una -->
                             <div class="space-y-6">
@@ -118,21 +88,11 @@
                                     </div>
                                 </div>
                                 
+                                @include('producto._descripcion')
+
                                 @include('producto._codigos_extra')
 
-                                <!-- Opciones Extras (Oferta) -->
-                                <div class="mt-4 p-4 rounded-lg bg-light border">
-                                    <div class="form-check form-switch d-flex align-items-center">
-                                        <input class="form-check-input mb-0 me-3" type="checkbox" role="switch" id="oferta" name="oferta" value="1"
-                                            {{ old('oferta') ? 'checked' : '' }} style="width: 3em; height: 1.5em; cursor: pointer;">
-                                        <label class="form-check-label mb-0 font-weight-bold ml-3" for="oferta" style="font-size: 1.1rem; color: #212529; cursor: pointer;">
-                                            🌟 Marcar como Producto en Oferta / Destacado
-                                        </label>
-                                    </div>
-                                    <p class="mt-2 text-muted" style="margin-left: 3.8rem; font-size: 0.9rem;">
-                                        Si está marcado, este producto aparecerá en primera fila en el catálogo público con una etiqueta de "Oferta".
-                                    </p>
-                                </div>
+                                @include('producto._oferta')
                             </div>
                         </div>
 
@@ -184,93 +144,6 @@
                 'height': '100%'
             });
         });
-    </script>
-
-    <script>
-        // Drag & drop image upload
-        const dropArea = document.getElementById('drop-area');
-        const dropContent = document.getElementById('drop-content');
-        const previewContainer = document.getElementById('preview-container');
-        const fileInput = document.getElementById('foto_producto');
-        const preview = document.getElementById('foto_preview');
-        const fileNameDisplay = document.getElementById('file-name');
-        let currentFile = null;
-
-        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-            dropArea.addEventListener(eventName, preventDefaults, false);
-        });
-
-        function preventDefaults(e) {
-            e.preventDefault();
-            e.stopPropagation();
-        }
-
-        ['dragenter', 'dragover'].forEach(eventName => {
-            dropArea.addEventListener(eventName, highlight, false);
-        });
-
-        ['dragleave', 'drop'].forEach(eventName => {
-            dropArea.addEventListener(eventName, unhighlight, false);
-        });
-
-        function highlight() {
-            dropArea.classList.add('border-blue-500', 'bg-blue-50');
-        }
-
-        function unhighlight() {
-            dropArea.classList.remove('border-blue-500', 'bg-blue-50');
-        }
-
-        dropArea.addEventListener('drop', handleDrop, false);
-
-        function handleDrop(e) {
-            const dt = e.dataTransfer;
-            const files = dt.files;
-            if (files.length) {
-                handleFiles(files);
-            }
-        }
-
-        dropArea.addEventListener('click', () => {
-            fileInput.click();
-        });
-
-        fileInput.addEventListener('change', function () {
-            if (this.files.length) {
-                handleFiles(this.files);
-            }
-        });
-
-        function handleFiles(files) {
-            const file = files[0];
-            currentFile = file;
-            const isImage = file.type.startsWith('image/');
-            dropContent.classList.add('hidden');
-            previewContainer.classList.remove('hidden');
-            fileNameDisplay.textContent = file.name;
-            if (isImage) {
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    preview.src = e.target.result;
-                    preview.style.display = 'block';
-                };
-                reader.readAsDataURL(file);
-            } else {
-                alert("Solo se permiten imágenes.");
-                removePreview();
-            }
-        }
-
-        function removePreview(event) {
-            if (event) event.stopPropagation();
-            currentFile = null;
-            fileInput.value = '';
-            preview.src = '#';
-            preview.style.display = 'none';
-            dropContent.classList.remove('hidden');
-            previewContainer.classList.add('hidden');
-            fileNameDisplay.textContent = '';
-        }
     </script>
 
     <script>

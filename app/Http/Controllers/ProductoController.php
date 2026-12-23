@@ -25,19 +25,79 @@ class ProductoController extends Controller
     public function index()
     {
         $buscar = request('buscar');
+        $vistas = [
+            '' => ['Todos', 'fa-list'],
+            'mas_vendidos' => ['Más vendidos', 'fa-trophy'],
+            'populares' => ['Populares en línea', 'fa-fire'],
+            'sin_ventas' => ['Sin ventas', 'fa-hourglass-half'],
+            'nuevos' => ['Nuevos', 'fa-star'],
+            'ofertas' => ['En oferta', 'fa-tag'],
+            'stock_bajo' => ['Stock bajo', 'fa-triangle-exclamation'],
+            'agotados' => ['Agotados', 'fa-ban'],
+            'sin_foto' => ['Sin foto', 'fa-image'],
+            'sin_descripcion' => ['Sin descripción', 'fa-align-left'],
+        ];
+        $vista = array_key_exists((string) request('vista'), $vistas) ? (string) request('vista') : '';
+        $dias = in_array((int) request('dias'), [30, 90, 365], true) ? (int) request('dias') : 0;
+        $marca = (int) request('marca') ?: null;
+        $conVentas = in_array($vista, ['mas_vendidos', 'populares', 'sin_ventas'], true);
+        $stock = 'CAST(productos.stock AS SIGNED)';
 
-        $productos = Producto::with(['marca', 'ultimaEntrada', 'codigos'])
-            ->when($buscar, fn ($query, $texto) => $query->buscar($texto)->porRelevancia($texto))
-            ->when(!$buscar, fn ($query) => $query->orderBy('updated_at', 'desc'))
-            ->paginate(10)
-            ->appends(['buscar' => $buscar]); // mantiene el filtro en la paginación
+        $query = Producto::with(['marca', 'ultimaEntrada', 'codigos'])
+            ->select('productos.*')
+            ->when($buscar, fn ($q, $texto) => $q->buscar($texto))
+            ->when($marca, fn ($q) => $q->where('marcas_id', $marca));
 
-        $marcas = Marca::pluck('nombre_marca', 'id');
+        if ($conVentas) {
+            $query->leftJoinSub($this->unidadesVendidas($dias, $vista === 'populares'), 'v', 'v.productos_id', '=', 'productos.id')
+                ->addSelect(DB::raw('COALESCE(v.unidades, 0) AS unidades'), DB::raw('COALESCE(v.veces, 0) AS veces'));
+        }
 
-        return view('producto.index', compact('productos', 'marcas'));
+        match ($vista) {
+            'mas_vendidos' => $query->where('v.unidades', '>', 0)->orderByDesc('unidades')->orderByDesc('veces'),
+            'populares' => $query->where('v.unidades', '>', 0)->orderByDesc('veces')->orderByDesc('unidades'),
+            'sin_ventas' => $query->whereNull('v.unidades')->whereRaw("$stock > 0")->orderByRaw("$stock DESC"),
+            'nuevos' => $query->orderByDesc('created_at')->orderByDesc('id'),
+            'ofertas' => $query->where('oferta', 1),
+            'stock_bajo' => $query->whereRaw("$stock BETWEEN 1 AND 3")->orderByRaw($stock),
+            'agotados' => $query->whereRaw("$stock <= 0"),
+            'sin_foto' => $query->where(fn ($q) => $q->whereNull('foto_producto')->orWhere('foto_producto', '')),
+            'sin_descripcion' => $query->where(fn ($q) => $q->whereNull('descripcion')->orWhere('descripcion', ''))->orderByRaw("$stock > 0 DESC"),
+            default => null,
+        };
+
+        // Orden de desempate (o el orden normal cuando no hay vista)
+        $buscar ? $query->porRelevancia($buscar) : $query->orderByDesc('updated_at');
+
+        $productos = $query->paginate(10)->withQueryString();
+
+        $marcas = Marca::orderBy('nombre_marca')->pluck('nombre_marca', 'id');
+
+        return view('producto.index', compact('productos', 'marcas', 'vistas', 'vista', 'dias', 'marca', 'conVentas'));
     }
 
+    /** Unidades y número de ventas por producto. "En línea" cuenta solo pedidos (web y redes). */
+    private function unidadesVendidas(int $dias, bool $soloEnLinea)
+    {
+        $desde = $dias ? now()->subDays($dias) : null;
 
+        $lineas = DB::table('detalle_pedidos as d')
+            ->join('pedidos as p', 'p.id', '=', 'd.pedidos_id')
+            ->where('p.estado', '!=', 'cancelado')
+            ->when($desde, fn ($q) => $q->where('d.created_at', '>=', $desde))
+            ->select('d.productos_id', DB::raw('CAST(d.cantidad AS UNSIGNED) AS cantidad'));
+
+        if (!$soloEnLinea) {
+            $lineas->unionAll(DB::table('detalle_ventas')
+                ->whereNotNull('productos_id')
+                ->when($desde, fn ($q) => $q->where('created_at', '>=', $desde))
+                ->select('productos_id', DB::raw('CAST(cantidad AS UNSIGNED) AS cantidad')));
+        }
+
+        return DB::query()->fromSub($lineas, 'l')
+            ->groupBy('productos_id')
+            ->select('productos_id', DB::raw('SUM(cantidad) AS unidades'), DB::raw('COUNT(*) AS veces'));
+    }
 
     /**
      * Show the form for creating a new resource.
@@ -61,20 +121,14 @@ class ProductoController extends Controller
     public function store(ProductoRequest $request)
     {
 
-        $data = Arr::except($request->validated(), ['codigos_extra']);
+        $data = Arr::except($request->validated(), ['codigos_extra', 'fotos', 'fotos_orden']);
         $data['oferta'] = $request->has('oferta') ? 1 : 0;
-        // La columna no acepta NULL: sin foto se guarda vacío (el formulario no la exige y antes daba error 500)
-        $data['foto_producto'] = $data['foto_producto'] ?? '';
-
-        // Procesar la imagen si existe
-        if ($request->hasFile('foto_producto')) {
-            $imagePath = $request->file('foto_producto')->store('productos', 'public');
-            $data['foto_producto'] = $imagePath;
-            app(ImageVariants::class)->generate($imagePath);
-        }
+        $data['descuento_oferta'] = $data['oferta'] ? ($data['descuento_oferta'] ?? null) : null;
+        // La columna no acepta NULL: se crea vacía y la galería pone la principal
+        $data['foto_producto'] = '';
 
         // Producto, códigos adicionales y entrada inicial se guardan juntos: o todo, o nada
-        DB::transaction(function () use ($data, $request) {
+        DB::transaction(function () use ($data, $request, &$producto) {
             $producto = Producto::create($data);
 
             // Códigos adicionales (también quita de "códigos no encontrados" los que ya tienen dueño)
@@ -90,6 +144,8 @@ class ProductoController extends Controller
                 'fecha_ingreso' => now(),
             ]);
         });
+
+        $this->guardarFotos($request, $producto);
 
         return redirect()->route('productos.index')
             ->with('success', 'Producto y entrada inicial creados exitosamente.');
@@ -112,7 +168,7 @@ class ProductoController extends Controller
      */
     public function edit(Producto $producto)
     {
-        $producto->load('codigos');
+        $producto->load('codigos', 'ultimaEntrada');
         $marcas = Marca::all();
         return view('producto.edit', compact('producto', 'marcas'));
     }
@@ -128,35 +184,60 @@ class ProductoController extends Controller
             $producto->update([
                 'codigo_producto' => $request->codigo_producto,
                 'detalle_producto' => $request->detalle_producto,
+                'descripcion' => $request->descripcion,
                 'marcas_id' => $request->marcas_id,
                 'oferta' => $request->has('oferta') ? 1 : 0,
+                'descuento_oferta' => $request->has('oferta') ? ($request->input('descuento_oferta') ?: null) : null,
             ]);
 
             CodigosProducto::sincronizar($producto, (array) $request->input('codigos_extra', []));
         });
 
-        // Procesar la imagen si se subió una nueva
-        if ($request->hasFile('foto_producto')) {
-            // Eliminar la imagen anterior si existe
-            if ($producto->foto_producto && \Storage::disk('public')->exists($producto->foto_producto)) {
-                \Storage::disk('public')->delete($producto->foto_producto);
-            }
-            app(ImageVariants::class)->delete($producto->foto_producto);
-
-            // Guardar la nueva imagen
-            $rutaFoto = $request->file('foto_producto')->store('productos', 'public');
-            app(ImageVariants::class)->generate($rutaFoto);
-            $producto->update(['foto_producto' => $rutaFoto]);
-        }
+        $this->guardarFotos($request, $producto);
 
         return redirect()->route('productos.index')
             ->with('success', 'Producto actualizado exitosamente.');
     }
 
+    /** Aplica los cambios de la galería (solo si el formulario la envió). */
+    private function guardarFotos(Request $request, Producto $producto): void
+    {
+        if ($request->has('fotos_gestion')) {
+            app(\App\Services\FotosProducto::class)->guardar(
+                $producto,
+                (array) $request->input('fotos_orden', []),
+                (array) $request->file('fotos', [])
+            );
+        }
+    }
+
+    /**
+     * Borrador de descripción con IA, para el botón "Generar con IA" de crear y editar.
+     */
+    public function generarDescripcion(Request $request, \App\Services\DescripcionProducto $generador)
+    {
+        $datos = $request->validate([
+            'detalle_producto' => 'required|string|max:255',
+            'marcas_id' => 'nullable|exists:marcas,id',
+        ]);
+
+        $marca = !empty($datos['marcas_id']) ? Marca::find($datos['marcas_id'])?->nombre_marca : null;
+
+        try {
+            return response()->json(['descripcion' => $generador->generar($datos['detalle_producto'], $marca)]);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
     public function destroy($id)
     {
         try {
-            Producto::find($id)->delete();
+            $producto = Producto::find($id);
+            $fotos = $producto->rutasDeFotos();
+            $producto->delete();
+            $producto->fotosExtra()->delete();
+            app(\App\Services\FotosProducto::class)->borrarArchivos($fotos);
 
             return redirect()->route('productos.index')
                 ->with('success', 'Producto eliminado exitosamente.');

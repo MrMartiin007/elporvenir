@@ -9,9 +9,10 @@
     $cartCount = collect(session('carrito', []))->sum('cantidad');
     $enlaces = [
         ['Inicio', route('home'), request()->routeIs('home')],
-        ['Tienda', route('tienda'), request()->routeIs('tienda', 'marca.show', 'producto.show')],
+        ['Tienda', route('tienda'), request()->routeIs('tienda', 'marca.show', 'producto.show') && !request()->boolean('ofertas')],
         ['Marcas', route('tienda.marcas'), request()->routeIs('tienda.marcas')],
         ['Contacto', route('contact'), request()->routeIs('contact')],
+        ['Ofertas', route('tienda', ['ofertas' => 1]), request()->routeIs('tienda') && request()->boolean('ofertas')],
     ];
     $populares = \App\Models\Marca::populares(4);
 @endphp

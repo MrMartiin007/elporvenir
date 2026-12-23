@@ -39,7 +39,7 @@ class Producto extends Model
      *
      * @var array
      */
-    protected $fillable = ['codigo_producto', 'detalle_producto', 'foto_producto', 'marcas_id', 'oferta', 'stock'];
+    protected $fillable = ['codigo_producto', 'detalle_producto', 'descripcion', 'foto_producto', 'marcas_id', 'oferta', 'descuento_oferta', 'stock'];
 
 
     /**
@@ -95,6 +95,21 @@ class Producto extends Model
             ->orderByRaw('(detalle_producto LIKE ?) DESC', [addcslashes($texto, '%_\\') . '%'])
             ->orderByRaw('(CAST(stock AS UNSIGNED) > 0) DESC')
             ->orderByDesc('updated_at');
+    }
+
+    /** Fotos adicionales (la principal está en foto_producto). */
+    public function fotosExtra()
+    {
+        return $this->hasMany(ProductoFoto::class, 'productos_id')->orderBy('orden');
+    }
+
+    /** Rutas de todas las fotos: primero la principal. */
+    public function rutasDeFotos(): array
+    {
+        return array_values(array_filter(array_merge(
+            [$this->foto_producto],
+            $this->fotosExtra->pluck('ruta')->all()
+        )));
     }
 
     /** Códigos de barras ADICIONALES. El principal está en la columna codigo_producto. */
@@ -166,12 +181,28 @@ class Producto extends Model
         return $this->foto_producto ? asset('storage/' . $this->foto_producto) : null;
     }
 
-    /** Precio vigente con punto decimal (ej. "85.00"), o null si no tiene precio. */
-    public function getPrecioActualAttribute(): ?string
+    /** Porcentaje de descuento vigente (0 si no está en oferta). */
+    public function getDescuentoAttribute(): int
+    {
+        $d = (int) $this->descuento_oferta;
+
+        return (int) $this->oferta > 0 && $d >= 1 && $d <= 90 ? $d : 0;
+    }
+
+    /** Precio de lista, sin descuento, con punto decimal (ej. "85.00"), o null si no tiene precio. */
+    public function getPrecioNormalAttribute(): ?string
     {
         $precio = $this->ultimaEntrada?->precio_venta;
 
         return is_numeric($precio) && (float) $precio > 0 ? number_format((float) $precio, 2, '.', '') : null;
+    }
+
+    /** Precio que se cobra en línea (ya con el descuento de oferta). */
+    public function getPrecioActualAttribute(): ?string
+    {
+        $precio = $this->precio_normal;
+
+        return $precio === null ? null : number_format(round((float) $precio * (100 - $this->descuento)) / 100, 2, '.', '');
     }
 
     public function getEnStockAttribute(): bool

@@ -3,7 +3,7 @@
     <article class="card card-mini h-100">
         <a href="{{ $p->url }}" class="card-mini-img" tabindex="-1" aria-hidden="true">
             @if(!empty($p->oferta) && (int) $p->oferta > 0)
-                <span class="badge-oferta">OFERTA</span>
+                <span class="badge-oferta">{{ $p->descuento ? '-' . $p->descuento . '% ' : '' }}OFERTA</span>
             @endif
             <x-product-img :path="$p->foto_producto"
                 :alt="$p->detalle_producto . ' - ' . ($p->marca->nombre_marca ?? 'El Porvenir')"
@@ -13,7 +13,7 @@
         <div class="card-body">
             <span class="mini-brand">{{ $p->marca->nombre_marca ?? 'El Porvenir' }}</span>
             <h3 class="mini-title"><a href="{{ $p->url }}">{{ $p->detalle_producto }}</a></h3>
-            <span class="mini-price">Q. {{ number_format((float) $p->precio_actual, 2) }}</span>
+            <span class="mini-price">Q. {{ number_format((float) $p->precio_actual, 2) }} @if($p->descuento)<del class="precio-antes">Q. {{ number_format((float) $p->precio_normal, 2) }}</del> @endif</span>
             <form action="{{ route('cart.agregar') }}" method="POST" class="mt-auto pt-1">
                 @csrf
                 <input type="hidden" name="producto_id" value="{{ $p->id }}">

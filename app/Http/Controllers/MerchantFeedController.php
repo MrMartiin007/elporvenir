@@ -57,7 +57,10 @@ class MerchantFeedController extends Controller
             $w->writeElement('g:link', $p->url);
             $w->writeElement('g:image_link', $p->imagen_url);
             $w->writeElement('g:availability', $p->en_stock ? 'in_stock' : 'out_of_stock');
-            $w->writeElement('g:price', $p->precio_actual . ' GTQ');
+            $w->writeElement('g:price', $p->precio_normal . ' GTQ');
+            if ($p->descuento) {
+                $w->writeElement('g:sale_price', $p->precio_actual . ' GTQ');
+            }
             $w->writeElement('g:condition', 'new');
             if ($marca) {
                 $w->writeElement('g:brand', $marca);

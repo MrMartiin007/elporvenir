@@ -1240,3 +1240,59 @@ form[action*="/cart/agregar"] .btn-theme:not(.added):focus,
         margin-right: 0.25rem !important;
     }
 }
+
+/* Con "Ofertas" en el menú, el rótulo de marcas populares no debe partirse; en pantallas medianas se oculta */
+.cab3-chips span { white-space: nowrap; }
+@media (max-width: 1199.98px) { .cab3-chips > span { display: none; } }
+
+/* Precio original tachado en ofertas con descuento */
+.precio-antes { color: #9a9296 !important; font-weight: 400; font-size: .78em; text-decoration: line-through; margin-right: .3rem; white-space: nowrap; }
+.galeria-producto .badge-descuento, .product-img-section .badge-descuento { position: absolute; top: 12px; left: 12px; z-index: 2; background: #dc3545; color: #fff; font-weight: 700; border-radius: 50px; padding: .35rem .75rem; }
+/* En celular la foto es estática: se vuelve relativa solo ahí para ubicar la etiqueta. En PC es sticky y no se toca. */
+@media (max-width: 767px) { .product-img-section { position: relative; top: auto; } }
+
+/* En las tarjetas el precio nuevo va arriba (alineado con las demás) y el tachado debajo */
+.card-product .product-price, .card-mini .mini-price { white-space: nowrap; }
+.card-product .product-price .precio-antes, .card-mini .mini-price .precio-antes { display: block; margin: 0; line-height: 1.2; }
+
+/* Foto que no carga: icono fijo en lugar del cuadro gris animado */
+.card-img-wrapper.sin-foto::after,
+.card-mini-img.sin-foto::after {
+    content: "\f03e";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    font-size: 2.5rem;
+    color: #e3d3d8;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+.card-mini-img.sin-foto { position: relative; display: block; aspect-ratio: 1 / 1; }
+
+/* Tienda: nombre y botón caben sin cortar palabras en tarjetas angostas */
+@media (min-width: 768px) {
+    .card-product .card-body { padding-left: .75rem; padding-right: .75rem; }
+    .card-product .card-body .product-title { font-size: .95rem; }
+    .card-product .card-body form[action*="/cart/agregar"] .btn { padding-left: .4rem !important; padding-right: .4rem !important; white-space: nowrap; font-size: .8rem !important; }
+}
+
+/* Producto (PC): la foto se queda en su lugar, no acompaña el desplazamiento */
+@media (min-width: 768px) {
+    .product-img-section { position: relative; top: auto; }
+}
+
+/* La etiqueta de oferta va por encima de la foto */
+.card-mini .badge-oferta { z-index: 2; }
+
+/* Producto (PC): la tarjeta de la foto y la información empiezan y terminan a la misma altura */
+@media (min-width: 768px) {
+    .product-layout { align-items: stretch; }
+    .product-layout .product-img-section { flex-direction: column; align-items: stretch; }
+    .product-img-section .galeria-producto { flex: 1; }
+    .product-img-section .galeria-principal { flex: 1; align-items: center; }
+    .product-img-section .galeria-principal img { max-height: 480px; }
+    .product-layout .product-info-content { padding: 0; }
+    .product-info-content > .badge:first-child { margin-top: 0 !important; }
+    .product-info-content .desktop-actions { margin-bottom: 0; }
+}

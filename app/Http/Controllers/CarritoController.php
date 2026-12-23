@@ -47,7 +47,7 @@ class CarritoController extends Controller
 
         $carrito[$producto->id] = [
             'nombre' => $producto->detalle_producto,
-            'precio' => $producto->ultimaEntrada->precio_venta,
+            'precio' => $producto->precio_actual,
             'cantidad' => $nueva,
             'imagen' => $producto->foto_producto,
             'marca' => $producto->marca->nombre_marca ?? 'General'

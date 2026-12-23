@@ -212,7 +212,7 @@ class ShopController extends Controller
                         ->whereRaw('entradas.id = (select id from entradas where entradas.productos_id = productos.id order by created_at desc limit 1)');
                 })
                     ->orderByDesc('productos.oferta')
-                    ->orderBy('entradas.precio_venta', 'asc')
+                    ->orderByRaw('entradas.precio_venta * (100 - IF(productos.oferta > 0, COALESCE(productos.descuento_oferta, 0), 0)) ASC')
                     ->select('productos.*');
                 break;
             case 'price_desc':
@@ -221,7 +221,7 @@ class ShopController extends Controller
                         ->whereRaw('entradas.id = (select id from entradas where entradas.productos_id = productos.id order by created_at desc limit 1)');
                 })
                     ->orderByDesc('productos.oferta')
-                    ->orderBy('entradas.precio_venta', 'desc')
+                    ->orderByRaw('entradas.precio_venta * (100 - IF(productos.oferta > 0, COALESCE(productos.descuento_oferta, 0), 0)) DESC')
                     ->select('productos.*');
                 break;
             case 'oldest':
