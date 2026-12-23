@@ -200,7 +200,10 @@
                 {{-- Cantidad (PC y celular): se copia a los dos formularios de "Añadir al carrito" --}}
                 @if($stockActual > 0 && $producto->ultimaEntrada && $producto->ultimaEntrada->precio_venta)
                     <div class="compra-cantidad">
-                        <p class="compra-disponibles">{{ $stockActual }} {{ $stockActual === 1 ? 'disponible' : 'disponibles' }}</p>
+                        {{-- El número solo se muestra cuando quedan 6 o menos; con más, basta la etiqueta "Disponible" --}}
+                        @if($stockActual <= 6)
+                            <p class="compra-disponibles">{{ $stockActual }} {{ $stockActual === 1 ? 'disponible' : 'disponibles' }}</p>
+                        @endif
                         <div class="compra-fila">
                             <label for="cantidad-compra">Cantidad</label>
                             <button type="button" class="compra-paso" data-paso="-1" aria-label="Quitar uno">&minus;</button>
