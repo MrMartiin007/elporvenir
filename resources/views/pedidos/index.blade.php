@@ -216,7 +216,7 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">
-                                    Q. {{ number_format($pedido->total, 2) }}
+                                    Q. {{ number_format($pedido->total_sin_envio, 2) }}
                                 </td>
                                 <td class="col-acciones pl-4 pr-6 py-4 whitespace-nowrap text-center text-sm font-medium">
                                     <a href="{{ route('pedidos.show', $pedido->id) }}" class="text-indigo-600 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-3 py-1 rounded-md transition duration-150 ease-in-out">

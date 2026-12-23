@@ -247,7 +247,7 @@ class ReporteController extends Controller
 
         // Dinero de contra entrega que va en camino y todavía no se cobra (no entra al total de ventas)
         $porCobrarQuery = Pedido::porCobrar();
-        $porCobrarMonto = (float) (clone $porCobrarQuery)->sum('total');
+        $porCobrarMonto = (float) (clone $porCobrarQuery)->sum(\Illuminate\Support\Facades\DB::raw(Pedido::SQL_SIN_ENVIO));
         $porCobrarCantidad = (clone $porCobrarQuery)->count();
 
         return view('reporte.index', compact(

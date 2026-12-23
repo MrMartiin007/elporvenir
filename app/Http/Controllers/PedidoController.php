@@ -60,10 +60,10 @@ class PedidoController extends Controller
 
         // Resumen de dinero según los filtros activos (sin contar cancelados)
         $resumen = [
-            'cobrado' => (float) (clone $query)->cobrados()->sum('total'),
-            'por_cobrar' => (float) (clone $query)->porCobrar()->sum('total'),
+            'cobrado' => (float) (clone $query)->cobrados()->sum(DB::raw(Pedido::SQL_SIN_ENVIO)),
+            'por_cobrar' => (float) (clone $query)->porCobrar()->sum(DB::raw(Pedido::SQL_SIN_ENVIO)),
             'cant_por_cobrar' => (clone $query)->porCobrar()->count(),
-            'reembolsado' => (float) (clone $query)->whereNotNull('reembolsado_en')->sum('total'),
+            'reembolsado' => (float) (clone $query)->whereNotNull('reembolsado_en')->sum(DB::raw(Pedido::SQL_SIN_ENVIO)),
             'cant_reembolsado' => (clone $query)->whereNotNull('reembolsado_en')->count(),
         ];
 
